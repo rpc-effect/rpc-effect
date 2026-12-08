@@ -722,8 +722,11 @@ interface ModuleGen {
   readonly routerFile: SourceFile;
   readonly refs: References;
   readonly hoisted: Array<string>;
-  /** Unified type-ID visit map (`visiting` for active ancestors, `hoisted` once declared). */
+  /** Unified type-ID visit map for named types (`visiting` for active ancestors, `hoisted` once declared). */
   readonly visits: Map<number, VisitState>;
+  /** Active anonymous compound types mapped to the `namedDepth` when entered (detects unnamed cycles). */
+  readonly anonymousVisits: Map<number, number>;
+  namedDepth: number;
 }
 
 const newModule = (ctx: Ctx, routerFile: SourceFile, side: 'server' | 'client'): ModuleGen => ({
@@ -732,12 +735,20 @@ const newModule = (ctx: Ctx, routerFile: SourceFile, side: 'server' | 'client'):
   refs: new References(ctx, routerFile, side),
   hoisted: [],
   visits: new Map(),
+  anonymousVisits: new Map(),
+  namedDepth: 0,
 });
+
+/** Flattens anonymous unions while keeping named union aliases (e.g. `type Json = ...`) intact. */
+const expandAnonymousUnion = (type: Type): ReadonlyArray<Type> =>
+  type.isUnionType() && type.getAliasSymbol() === undefined
+    ? type.getTypes().flatMap(expandAnonymousUnion)
+    : [type];
 
 /** Members of a union -> schema (`boolean` collapsed, `null` / `undefined` as `NullOr` / `UndefinedOr`). */
 const unionSchema = (gen: ModuleGen, members: ReadonlyArray<Type>): string => {
   const { checker } = gen.ctx;
-  const flat = members.flatMap(membersOf);
+  const flat = members.flatMap(expandAnonymousUnion);
   const unique = [...new Map(flat.map((m) => [m.id, m])).values()].filter(
     (m) => (m.flags & TypeFlags.Never) === 0,
   );
@@ -803,7 +814,8 @@ const toSchema = (gen: ModuleGen, type: Type): string => {
     );
   if (f & (TypeFlags.Any | TypeFlags.Unknown))
     throw new Unmappable(`${checker.typeToString(type)} has no schema`);
-  if (type.isUnionType()) return unionSchema(gen, type.getTypes());
+  if (type.isUnionType())
+    return withRecursionGuard(gen, type, () => unionSchema(gen, type.getTypes()));
   if (f & TypeFlags.Object) {
     const symbol = type.getSymbol();
     if (symbol !== undefined && isSchemaClass(gen.ctx, symbol))
@@ -817,37 +829,45 @@ const toSchema = (gen: ModuleGen, type: Type): string => {
           (symbol.valueDeclaration ?? symbol.declarations[0])?.path ?? '',
         ) ?? gen.routerFile,
       );
-    if (collection !== undefined && isGlobal)
-      return collection(
-        (isReference(type) ? checker.getTypeArguments(type) : []).map((t) => toSchema(gen, t)),
+    if (collection !== undefined && isGlobal) {
+      if (symbol.name === 'Date') return collection([]);
+      return withRecursionGuard(gen, type, () =>
+        collection(
+          (isReference(type) ? checker.getTypeArguments(type) : []).map((t) => toSchema(gen, t)),
+        ),
       );
+    }
     if (isReference(type) && checker.isTupleType(type)) {
-      // The type arguments are the element types; the flags say which are optional or the rest.
-      const target = type.getTarget();
-      const flags = target.isTupleType() ? target.elementFlags : [];
-      const elements = checker.getTypeArguments(type).map((t, i) =>
-        // `[A, B?]`: like an optional property, `?` already allows `undefined`.
-        (flags[i] ?? 0) & ElementFlags.Optional
-          ? `${S}.optional(${unionSchema(
-              gen,
-              membersOf(t).filter((m) => (m.flags & TypeFlags.Undefined) === 0),
-            )})`
-          : toSchema(gen, t),
-      );
-      // `[A, ...B[], C]`: the elements after the rest are required (the checker normalizes so).
-      const rest = flags.findIndex((flag) => (flag & ElementFlags.Rest) !== 0);
-      return rest === -1
-        ? `${S}.Tuple([${elements.join(', ')}])`
-        : `${S}.TupleWithRest(${S}.Tuple([${elements.slice(0, rest).join(', ')}]), [${elements
-            .slice(rest)
-            .join(', ')}])`;
+      return withRecursionGuard(gen, type, () => {
+        // The type arguments are the element types; the flags say which are optional or the rest.
+        const target = type.getTarget();
+        const flags = target.isTupleType() ? target.elementFlags : [];
+        const elements = checker.getTypeArguments(type).map((t, i) =>
+          // `[A, B?]`: like an optional property, `?` already allows `undefined`.
+          (flags[i] ?? 0) & ElementFlags.Optional
+            ? `${S}.optional(${unionSchema(
+                gen,
+                membersOf(t).filter((m) => (m.flags & TypeFlags.Undefined) === 0),
+              )})`
+            : toSchema(gen, t),
+        );
+        // `[A, ...B[], C]`: the elements after the rest are required (the checker normalizes so).
+        const rest = flags.findIndex((flag) => (flag & ElementFlags.Rest) !== 0);
+        return rest === -1
+          ? `${S}.Tuple([${elements.join(', ')}])`
+          : `${S}.TupleWithRest(${S}.Tuple([${elements.slice(0, rest).join(', ')}]), [${elements
+              .slice(rest)
+              .join(', ')}])`;
+      });
     }
     if (isReference(type) && checker.isArrayType(type)) {
-      const element = checker.getTypeArguments(type)[0];
-      if (element === undefined) throw new Unmappable(`array ${checker.typeToString(type)}`);
-      const array = `${S}.Array(${toSchema(gen, element)})`;
-      // `T[]` is mutable, `ReadonlyArray<T>` is not: keep the difference in the decoded type.
-      return symbol?.name === 'Array' ? `${S}.mutable(${array})` : array;
+      return withRecursionGuard(gen, type, () => {
+        const element = checker.getTypeArguments(type)[0];
+        if (element === undefined) throw new Unmappable(`array ${checker.typeToString(type)}`);
+        const array = `${S}.Array(${toSchema(gen, element)})`;
+        // `T[]` is mutable, `ReadonlyArray<T>` is not: keep the difference in the decoded type.
+        return symbol?.name === 'Array' ? `${S}.mutable(${array})` : array;
+      });
     }
     if (checker.getSignaturesOfType(type, 0).length > 0)
       throw new Unmappable(`a function (${checker.typeToString(type)}) cannot be sent`);
@@ -865,20 +885,50 @@ const toSchema = (gen: ModuleGen, type: Type): string => {
  * schema): named types are imported with their type arguments (`Tree<Label>`), global ones are
  * used by name.
  */
-const typeText = (gen: ModuleGen, type: Type): string => {
+const typeText = (gen: ModuleGen, type: Type, seen = new Set<number>()): string => {
   const { checker, program } = gen.ctx;
   if (type.flags & TypeFlags.TypeParameter)
     throw new Unmappable(
       `the type parameter ${checker.typeToString(type)} has no schema (make the handler concrete)`,
     );
-  if (type.isUnionType())
-    return type
-      .getTypes()
-      .map((t) => typeText(gen, t))
-      .join(' | ');
-  if ((type.flags & TypeFlags.Object) === 0) return checker.typeToString(type);
   const alias = type.getAliasSymbol();
-  const named = alias ?? type.getSymbol();
+  if (alias !== undefined) {
+    const decl = alias.valueDeclaration ?? alias.declarations[0];
+    const declFile = decl === undefined ? undefined : program.getSourceFile(decl.path);
+    const name =
+      declFile !== undefined && program.isSourceFileDefaultLibrary(declFile)
+        ? alias.name
+        : gen.refs.symbol(alias, true);
+    const args = type.getAliasTypeArguments();
+    if (args.length === 0) return name;
+    if (seen.has(type.id))
+      throw new Unmappable(
+        `the recursive type ${checker.typeToString(type)} needs a name: declare it as an exported interface or type`,
+      );
+    seen.add(type.id);
+    try {
+      return `${name}<${args.map((t) => typeText(gen, t, seen)).join(', ')}>`;
+    } finally {
+      seen.delete(type.id);
+    }
+  }
+  if (type.isUnionType()) {
+    if (seen.has(type.id))
+      throw new Unmappable(
+        `the recursive type ${checker.typeToString(type)} needs a name: declare it as an exported interface or type`,
+      );
+    seen.add(type.id);
+    try {
+      return type
+        .getTypes()
+        .map((t) => typeText(gen, t, seen))
+        .join(' | ');
+    } finally {
+      seen.delete(type.id);
+    }
+  }
+  if ((type.flags & TypeFlags.Object) === 0) return checker.typeToString(type);
+  const named = type.getSymbol();
   if (named === undefined || named.name === '__type' || named.name === '__object')
     throw new Unmappable(
       `the type argument ${checker.typeToString(type)} of a recursive type needs a name: declare it as an exported interface or type`,
@@ -889,20 +939,34 @@ const typeText = (gen: ModuleGen, type: Type): string => {
     declFile !== undefined && program.isSourceFileDefaultLibrary(declFile)
       ? named.name
       : gen.refs.symbol(named, true);
-  const args =
-    alias !== undefined
-      ? type.getAliasTypeArguments()
-      : isReference(type)
-        ? checker.getTypeArguments(type)
-        : [];
-  return args.length === 0 ? name : `${name}<${args.map((t) => typeText(gen, t)).join(', ')}>`;
+  const args = isReference(type) ? checker.getTypeArguments(type) : [];
+  if (args.length === 0) return name;
+  if (seen.has(type.id))
+    throw new Unmappable(
+      `the recursive type ${checker.typeToString(type)} needs a name: declare it as an exported interface or type`,
+    );
+  seen.add(type.id);
+  try {
+    return `${name}<${args.map((t) => typeText(gen, t, seen)).join(', ')}>`;
+  } finally {
+    seen.delete(type.id);
+  }
+};
+
+const isNamedRecursiveType = (gen: ModuleGen, type: Type): boolean => {
+  const alias = type.getAliasSymbol();
+  if (alias !== undefined) return alias.name !== '__type' && alias.name !== '__object';
+  const symbol = type.getSymbol();
+  if (symbol === undefined || symbol.name === '__type' || symbol.name === '__object') return false;
+  const decl = symbol.valueDeclaration ?? symbol.declarations[0];
+  const declFile = decl === undefined ? undefined : gen.ctx.program.getSourceFile(decl.path);
+  if (declFile !== undefined && gen.ctx.program.isSourceFileDefaultLibrary(declFile)) return false;
+  return true;
 };
 
 const resolveRecursiveType = (gen: ModuleGen, state: VisitingState): string => {
   if (state.typeLocal !== undefined) return state.typeLocal;
-  const named = state.type.getAliasSymbol() ?? state.type.getSymbol();
-  const canName = named !== undefined && named.name !== '__type' && named.name !== '__object';
-  if (!canName) {
+  if (!isNamedRecursiveType(gen, state.type)) {
     throw new Unmappable(
       `the recursive type ${gen.ctx.checker.typeToString(state.type)} needs a name: declare it as an exported interface or type`,
     );
@@ -912,11 +976,27 @@ const resolveRecursiveType = (gen: ModuleGen, state: VisitingState): string => {
 };
 
 /**
- * Runs `build` for a compound type while tracking active ancestors in `gen.visits`. Any cycle
- * back-edge resolves the ancestor's name and imported type immediately (no placeholder strings),
- * and hoisting runs once the outermost visit of that type finishes.
+ * Runs `build` for a compound type while tracking active ancestors in `gen.visits`. Named types
+ * break cycles and hoist with resolved type annotations (no placeholders); anonymous wrappers
+ * pass through when a named ancestor sits between visits, and throw `Unmappable` if a cycle
+ * contains no named type at all.
  */
 const withRecursionGuard = (gen: ModuleGen, type: Type, build: () => string): string => {
+  if (!isNamedRecursiveType(gen, type)) {
+    const prevDepth = gen.anonymousVisits.get(type.id);
+    if (prevDepth === gen.namedDepth) {
+      throw new Unmappable(
+        `the recursive type ${gen.ctx.checker.typeToString(type)} needs a name: declare it as an exported interface or type`,
+      );
+    }
+    gen.anonymousVisits.set(type.id, gen.namedDepth);
+    try {
+      return build();
+    } finally {
+      if (prevDepth === undefined) gen.anonymousVisits.delete(type.id);
+      else gen.anonymousVisits.set(type.id, prevDepth);
+    }
+  }
   const existing = gen.visits.get(type.id);
   if (existing !== undefined) {
     if (existing.status === 'hoisted') return existing.name;
@@ -931,6 +1011,7 @@ const withRecursionGuard = (gen: ModuleGen, type: Type, build: () => string): st
     typeLocal: undefined,
   };
   gen.visits.set(type.id, state);
+  gen.namedDepth++;
   try {
     const schema = build();
     if (state.name === undefined) {
@@ -944,6 +1025,8 @@ const withRecursionGuard = (gen: ModuleGen, type: Type, build: () => string): st
   } catch (error) {
     gen.visits.delete(type.id);
     throw error;
+  } finally {
+    gen.namedDepth--;
   }
 };
 
