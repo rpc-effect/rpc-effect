@@ -3,7 +3,7 @@ import { defineConfig } from 'vitepress';
 
 import { sidebar } from './sidebar';
 
-const repo = 'https://github.com/rajzik/effect-rpc-experiment';
+const repo = 'https://github.com/rpc-effect/rpc-effect';
 
 // Where the site is served: Vercel serves it at the root. `DOCS_BASE` overrides it for a host that
 // serves it under a path (`DOCS_BASE=/docs/`). Must start and end with `/`.

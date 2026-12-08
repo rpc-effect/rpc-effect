@@ -17,7 +17,7 @@ import { braceDelta, docAbove, docText, scanDeclarations } from '../../scripts/j
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const packagesDir = join(repoRoot, 'packages');
-const githubTree = 'https://github.com/rajzik/effect-rpc-experiment/tree/main';
+const githubTree = 'https://github.com/rpc-effect/rpc-effect/tree/main';
 const SKIP_PACKAGES = new Set(['e2e']);
 const MAX_SIGNATURE_LINES = 40;
 const CATEGORY_ORDER = [

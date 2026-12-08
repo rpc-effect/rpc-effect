@@ -75,7 +75,7 @@ protocols. All of these accept `serialization` (default JSON). Binary serializat
 
 ## Full example
 
-[`examples/electron`](https://github.com/rajzik/effect-rpc-experiment/tree/main/examples/electron)
+[`examples/electron`](https://github.com/rpc-effect/rpc-effect/tree/main/examples/electron)
 runs this in a real app: two windows (one per user, told apart by `senderId`), a sandboxed preload
 and a Vite renderer, driven by Playwright's `_electron` against the built files in CI.
 
