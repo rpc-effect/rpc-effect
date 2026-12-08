@@ -227,29 +227,18 @@ export const useSubscription = <TOutput, TError>(
   const currentSubscriptionRef = React.useRef<() => void>(() => {});
   const resultRef = React.useRef<$Result | null>(null);
   const queryHash = hashKey(opts.queryKey);
-  const { enabled, client, subscribe } = opts;
+  const { enabled, client } = opts;
 
   const updateStateRef = React.useRef<(update: (prev: $Result) => $Result) => void>(() => {});
 
-  // The `reset` of the last committed render (set in a layout effect: uncommitted renders never
-  // publish theirs, and it is current before the component's own layout effects run).
-  const committedResetRef = React.useRef<(() => void) | undefined>(undefined);
-
   const reset = React.useCallback((): void => {
-    // A `reset` kept from another render restarts the committed subscription instead: its own
-    // `enabled` / input may be stale (`enabled` then, `skipToken` now) or never committed.
-    const committed = committedResetRef.current;
-    if (committed !== undefined && committed !== reset) {
-      committed();
-      return;
-    }
     // Stop the previous subscription.
     currentSubscriptionRef.current();
     currentSubscriptionRef.current = () => {};
     const updateState = updateStateRef.current;
     updateState(() => initialState(enabled, reset));
     if (!enabled) return;
-    const unsubscribe = subscribe({
+    const unsubscribe = optsRef.current.subscribe({
       onStarted: () => {
         optsRef.current.onStarted?.();
         updateState((prev) => ({ ...prev, status: 'pending', error: null }));
@@ -284,8 +273,7 @@ export const useSubscription = <TOutput, TError>(
     });
     currentSubscriptionRef.current = unsubscribe;
     // `queryHash` identifies the input and `client` the transport: a new one restarts the
-    // subscription (`subscribe` of the same input and client is equivalent). Callbacks are read
-    // from `optsRef`, so new inline functions do not.
+    // subscription. Callbacks are read from `optsRef`, so new inline functions do not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryHash, enabled, client]);
 
@@ -312,10 +300,6 @@ export const useSubscription = <TOutput, TError>(
   // `reset` changes with the input / `enabled`: expose the current one.
   (latest.current as Mutable<$Result>).reset = reset;
 
-  useIsomorphicLayoutEffect(() => {
-    committedResetRef.current = reset;
-  }, [reset]);
-
   React.useEffect(() => {
     if (!enabled) {
       // Disabled: drop any previous state (e.g. after `enabled` flipped to false).
@@ -331,10 +315,6 @@ export const useSubscription = <TOutput, TError>(
 
   return state;
 };
-
-/** `useLayoutEffect` in the browser; `useEffect` on the server (no effects run there). */
-const useIsomorphicLayoutEffect =
-  typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 
 const initialState = <TOutput, TError>(
   enabled: boolean,

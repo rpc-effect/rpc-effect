@@ -3,7 +3,7 @@
 import type { ClientError } from '@rpc-effect/core';
 import { act, fireEvent } from '@testing-library/react';
 import * as React from 'react';
-import { assert, describe, expect, expectTypeOf, test, vi } from 'vite-plus/test';
+import { describe, expect, expectTypeOf, test, vi } from 'vite-plus/test';
 import { createClient, localLink } from '@rpc-effect/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
@@ -406,8 +406,6 @@ describe('useSubscription', () => {
 
   test('skipToken keeps useSubscription idle regardless of enabled and subscribes once real input arrives', async () => {
     await using ctx = await testReactResource();
-    // The `reset` of each render, to call a stale one later.
-    const resets: Array<() => void> = [];
 
     function MyComponent({
       input,
@@ -422,7 +420,6 @@ describe('useSubscription', () => {
           ? rpc.events.subscriptionOptions(input)
           : rpc.events.subscriptionOptions(input, { enabled });
       const result = useSubscription(options);
-      resets.push(result.reset);
       return <pre>{`status:${result.status} data:${result.data ?? 'NO_DATA'}`}</pre>;
     }
 
@@ -456,8 +453,6 @@ describe('useSubscription', () => {
     await waitFor(() => {
       expect(utils.container.textContent).toBe('status:pending data:12');
     });
-    // The `reset` of the live real-input render, called after the input is skipped below.
-    const staleReset = resets.at(-1);
 
     // transition back to skipToken with enabled: true -> closes stream and returns to idle
     ctx.rerenderApp(utils, <MyComponent input={skipToken} enabled={true} />);
@@ -466,12 +461,6 @@ describe('useSubscription', () => {
       expect(ctx.listenerCount()).toBe(0);
     });
     expect(ctx.state.closed).toEqual([5]);
-
-    // a stale `reset` from the real-input render keeps the skipped subscription idle
-    assert(staleReset !== undefined);
-    act(() => staleReset());
-    expect(utils.container.textContent).toBe('status:idle data:NO_DATA');
-    expect(ctx.listenerCount()).toBe(0);
   });
 
   test('a reset from a layout effect after disabling does not start a subscription', async () => {
