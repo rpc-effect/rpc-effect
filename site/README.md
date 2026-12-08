@@ -1,7 +1,7 @@
 # effect-trpc documentation site
 
 The [VitePress](https://vitepress.dev) site published at
-<https://effect-trpc-docs.vercel.app>. Guides are hand-written Markdown, every code
+<https://rpc-effect.vercel.app>. Guides are hand-written Markdown, every code
 sample is a type-checked file, and the API reference is generated from the packages' JSDoc.
 
 ## Run it
@@ -17,9 +17,10 @@ From `site/`: `pnpm docs:snippets` type-checks the samples, `pnpm docs:test` run
 
 ## Deploy
 
-The site is deployed on Vercel (project `effect-trpc-docs`, <https://effect-trpc-docs.vercel.app>)
-through its GitHub integration, configured by `vercel.json` at the repo root (Root Directory left
-empty; the root `pnpm install`, then the packages are built first, as CI does):
+The site is deployed on Vercel (project `rpc-effect`, <https://rpc-effect.vercel.app>)
+through its GitHub integration, with Root Directory set to `site` and configured by
+`site/vercel.json` (`pnpm install --frozen-lockfile`, workspace package build, then
+`pnpm docs:build`, outputting to `.vitepress/dist`):
 
 - **Production**: every push to `main`.
 - **Previews**: every push to a pull request gets its own deployment. Vercel posts the URL as a
