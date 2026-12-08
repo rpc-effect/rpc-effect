@@ -3,9 +3,9 @@
  *
  * `createClient(router, { link })` is the entry point; links are `httpLink` (fetch + NDJSON),
  * `httpBatchLink` (same-tick queries in one POST), `wsLink` (one WebSocket), `localLink`
- * (in-process) or a custom `Link`. The client error types (`RpcDefect`, `RpcTransportError`,
- * `RpcInterrupted`, `ClientError`) are re-exported from `@rpc-effect/core`. Servers come from
- * `@rpc-effect/server`.
+ * (in-process), `splitLink` (route calls between two links) or a custom `Link`. The client error
+ * types (`RpcDefect`, `RpcTransportError`, `RpcInterrupted`, `ClientError`) are re-exported from
+ * `@rpc-effect/core`. Servers come from `@rpc-effect/server`.
  *
  * @since 0.1.0
  */
@@ -14,12 +14,15 @@ export {
   httpBatchLink,
   httpLink,
   localLink,
+  splitLink,
   wsLink,
   type HeadersOption,
   type HttpBatchLinkOptions,
   type HttpLinkOptions,
   type LocalLinkOptions,
   type SerializationOption,
+  type SplitLinkOperation,
+  type SplitLinkOptions,
   type WsLinkOptions,
 } from './Link.js';
 export {

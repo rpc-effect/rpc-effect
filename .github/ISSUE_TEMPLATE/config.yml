@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://rpc-effect.vercel.app
+    about: Guides, framework setups, known limits, and API reference
+  - name: Security Policy
+    url: https://github.com/rpc-effect/rpc-effect/security/policy
+    about: Report a security vulnerability privately

@@ -10,6 +10,7 @@ types stay the same.
 | `httpBatchLink({ …httpLink options, maxItems? })`                    | same-tick queries in one POST: [batching](./batching) | as `httpLink`                                    |
 | `wsLink({ url, serialization?, retryTransientErrors?, WebSocket? })` | one multiplexed WebSocket                             | `layerHttp(..., { protocol: 'websocket' })`      |
 | `localLink({ handlers })`                                            | in-process, no serialization                          | none: runs the handler layer                     |
+| `splitLink({ condition, true, false })`                              | routes each call between two links                    | depends on the chosen branch                     |
 | `messagePortLink`, `rendererLink`                                    | Electron `MessagePort`                                | [`@rpc-effect/electron`](../frameworks/electron) |
 | `Link.make(...)`, `Link.fromProtocol(...)`                           | anything: see [custom links](../advanced/custom-link) | —                                                |
 
@@ -34,6 +35,16 @@ calls. `WebSocket` lets you pass an implementation where `globalThis.WebSocket` 
 Use it in tests, scripts and SSR. It runs the real handlers and middleware, so tests cover the same
 code paths as production, without serialization.
 
+## Splitting traffic
+
+<<< @/snippets/client/links.ts#split
+
+`condition(op)` inspects `op.kind` (`"query" | "mutation" | "subscription"`), `op.path`,
+`op.annotations` (`Context.get(op.annotations, Key)`), `op.input` and resolved rpc `op.headers`.
+Each branch connects lazily on the first call routed to it and is released by `client.dispose()`, so
+routing subscriptions to `wsLink` opens no WebSocket until a subscription runs. Nest `splitLink` in
+`true` or `false` to route across more than two transports.
+
 ## Through a fetch handler
 
 <<< @/snippets/client/links.ts#fetch
@@ -53,4 +64,4 @@ does serialize, so it is the closest you get to the network without a port.
 :::
 
 See also: [`httpLink`](/api/client#httplink), [`wsLink`](/api/client#wslink),
-[`localLink`](/api/client#locallink), [`Link`](/api/client#link).
+[`localLink`](/api/client#locallink), [`splitLink`](/api/client#splitlink), [`Link`](/api/client#link).

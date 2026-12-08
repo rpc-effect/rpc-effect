@@ -8,12 +8,12 @@ sample is a type-checked file, and the API reference is generated from the packa
 
 ```sh
 pnpm exec vp run -r build   # samples and the API generator read the built packages
-pnpm docs:dev               # http://localhost:5173/effect-rpc-experiment/
+pnpm docs:dev               # http://localhost:5173/
 pnpm docs:build             # → site/.vitepress/dist; fails on dead links
 ```
 
 From `site/`: `pnpm docs:snippets` type-checks the samples, `pnpm docs:test` runs the site tests,
-`pnpm docs:api` regenerates `api/`.
+`pnpm docs:api` regenerates `api/`, `pnpm docs:llms` regenerates `public/llms*.txt`.
 
 ## Deploy
 
@@ -41,6 +41,7 @@ snippets/                 every sample shown on a page, type-checked with tsgo
 snippets/shared/          the demo router (`@/router`) and its server (`@/server`)
 snippets/testing/         samples that also run as Vitest tests
 scripts/gen-api.mjs       JSDoc → api/*.md (generated, gitignored)
+scripts/gen-llms.mjs      guide + snippets + api/*.md → public/llms*.txt (generated, gitignored)
 test/                     oracles: build output, theme, generator coverage, snippet usage
 ```
 

@@ -42,6 +42,10 @@ pnpm add -D electron
 pnpm add -D @rpc-effect/test-utils @effect/vitest vitest
 ```
 
+```sh [Codegen]
+pnpm add -D @rpc-effect/codegen
+```
+
 :::
 
 npm, yarn and bun work the same way.
@@ -55,6 +59,7 @@ npm, yarn and bun work the same way.
 | `@rpc-effect/next`                 | the above plus `next` `>=15.0.0`                                                   |
 | `@rpc-effect/start`                | the above plus `@tanstack/react-start` and `@tanstack/react-router` `>=1.150.0`    |
 | `@rpc-effect/electron`             | `electron` `>=30.0.0`                                                              |
+| `@rpc-effect/codegen`              | `typescript` `^7.0.2`                                                              |
 
 ## TypeScript
 
@@ -69,3 +74,14 @@ or alias you use. Both modules are shown in the [quick start](./quick-start).
 
 Every export carries JSDoc with a summary, **When to use**, **Gotchas** and a type-checked
 example, so hovering in your editor shows the same content as the [API reference](/api/).
+
+## AI agent support
+
+- **LLM-ready docs:** [`/llms.txt`](/llms.txt) (index and Effect v4 invariants),
+  [`/llms-full.txt`](/llms-full.txt) (full guide with code snippets inlined plus the API
+  reference), and per-package bundles at `/llms/<package>.txt` (for example
+  [`/llms/core.txt`](/llms/core.txt), [`/llms/client.txt`](/llms/client.txt),
+  [`/llms/tanstack-react-query.txt`](/llms/tanstack-react-query.txt)).
+- **Agent skill:** install the repository's consumer skill from
+  `skills/rpc-effect/SKILL.md` (`npx skills add rpc-effect/rpc-effect`) so coding agents default to
+  Effect v4 and `@rpc-effect/*` APIs instead of Effect v3 or tRPC v11.

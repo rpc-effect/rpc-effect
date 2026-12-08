@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a bug in any @rpc-effect/* package, codegen, or documentation
+labels: ['bug']
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options:
+        - '@rpc-effect/core'
+        - '@rpc-effect/server'
+        - '@rpc-effect/client'
+        - '@rpc-effect/tanstack-react-query'
+        - '@rpc-effect/next'
+        - '@rpc-effect/start'
+        - '@rpc-effect/electron'
+        - '@rpc-effect/codegen'
+        - '@rpc-effect/test-utils'
+        - Docs site / Examples
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: Share a minimal code snippet or link to a reproduction repository.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Node.js, Effect, TypeScript, and framework versions.
+      placeholder: |
+        - Node.js:
+        - effect:
+        - TypeScript:
+        - Framework (if applicable):

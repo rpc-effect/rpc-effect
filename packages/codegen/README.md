@@ -36,7 +36,7 @@ const web = await toWebHandler(AppRouter, { handlers: Handlers.fromService(AppRo
 
 // client.ts (browser bundle: no handler code, no server imports)
 import { AppRouter } from './router.client.gen.js';
-const client = createClient(AppRouter, { link: httpLink({ url: '/rpc' }) });
+const client = createClient(AppRouter, { link: httpLink({ url: 'http://localhost:3000/rpc' }) });
 const post = await client.byId({ id: 1 }); // Post (a real instance); fails with PostNotFound
 ```
 

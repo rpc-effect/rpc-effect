@@ -17,7 +17,8 @@ TanStack Start and Electron.
 
 The reference site lives in [`site/`](site/) and is deployed on Vercel
 (<https://rpc-effect.vercel.app>, with a preview per pull request): guides for every package, framework setups,
-advanced recipes, and an API reference generated from the JSDoc. Run it locally with
+advanced recipes, an API reference generated from the JSDoc, and LLM-ready bundles
+(`/llms.txt`, `/llms-full.txt`, `/llms/<package>.txt`). Run it locally with
 `pnpm docs:dev` (after `pnpm exec vp run -r build`).
 
 ## For AI agents
@@ -56,8 +57,13 @@ framework adapter for your app.
 - Servers built on `RpcServer.layerHttp` use `protocol: "http"` and `disableFatalDefects: true`;
   client URLs are absolute.
 
-**Before you hand work back:** use the repository-local
-[verification skill](.agents/skills/verify-effect-trpc/SKILL.md) to select checks.
+**Using `@rpc-effect/*` in an application?** Install the consumer skill in
+[`skills/rpc-effect/SKILL.md`](skills/rpc-effect/SKILL.md) (`npx skills add rpc-effect/rpc-effect`)
+or point your agent at <https://rpc-effect.vercel.app/llms.txt>.
+
+**Before you hand work back (contributors):** use the repository-local
+[verification skill](.agents/skills/verify-effect-trpc/SKILL.md) to select checks and the
+[docs-and-api skill](.agents/skills/docs-and-api/SKILL.md) when changing public exports or guides.
 New or changed exports follow [`docs/jsdoc-style.md`](docs/jsdoc-style.md).
 
 ## Packages
@@ -66,7 +72,7 @@ New or changed exports follow [`docs/jsdoc-style.md`](docs/jsdoc-style.md).
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@rpc-effect/core`                 | Router/procedure definitions (`query`, `mutation`, `subscription`, `Router.make`, `.annotate`), `HttpContext` (request, response headers, cookies), the client error model, JSON codecs                    |
 | `@rpc-effect/server`               | Handler layers (`Handlers.withContext`), HTTP / fetch `Request → Response` adapters (`onError`), in-process caller, middleware                                                                             |
-| `@rpc-effect/client`               | `createClient` + links (`httpLink`, `httpBatchLink`, `wsLink`, `localLink`): Promise and Effect clients                                                                                                    |
+| `@rpc-effect/client`               | `createClient` + links (`httpLink`, `httpBatchLink`, `wsLink`, `localLink`, `splitLink`): Promise and Effect clients                                                                                       |
 | `@rpc-effect/tanstack-react-query` | Options proxy modeled on `@trpc/tanstack-react-query`: `queryOptions`, `infiniteQueryOptions`, `mutationOptions`, `subscriptionOptions`, keys/filters, provider, `useSubscription`, Schema-aware hydration |
 | `@rpc-effect/next`                 | Next.js App Router route handler, RSC prefetch + `HydrateClient`, server-action caller                                                                                                                     |
 | `@rpc-effect/start`                | TanStack Start server route handler, isomorphic client, loader helpers                                                                                                                                     |
