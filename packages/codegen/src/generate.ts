@@ -524,13 +524,12 @@ class References {
           throw new Unmappable(
             `${identifier.text} comes from the router module: move it to a module the client can import`,
           );
+        // One local per module namespace / default (whatever each module calls it): the import
+        // table holds one per module, so every use must share it.
         if (isNamespaceImport(decl))
-          this.namespaces.set(spec, bind(`${spec} * ${identifier.text}`, identifier, shorthand));
+          this.namespaces.set(spec, bind(`${spec} *`, identifier, shorthand));
         else if (isImportClause(decl))
-          this.defaults.set(
-            spec,
-            bind(`${spec} default ${identifier.text}`, identifier, shorthand),
-          );
+          this.defaults.set(spec, bind(`${spec} default`, identifier, shorthand));
         else {
           const imported =
             decl.propertyName !== undefined &&

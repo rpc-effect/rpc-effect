@@ -94,4 +94,15 @@ describe('shorthand schema value bindings', () => {
     expect(client?.content).toContain('payload: { __proto__ }');
     expect(client?.content).toContain("payload: { ['__proto__']: __proto___2 }");
   });
+
+  it('shares one import per module default / namespace used under different local names', () => {
+    const aliases = generate({
+      project: path.join(dir, 'tsconfig.json'),
+      routers: [path.join(dir, 'aliasRouter.ts')],
+    });
+    expect(aliases.errors).toEqual([]);
+    const client = aliases.files.find((file) => file.path.endsWith('aliasRouter.client.gen.ts'));
+    expect(client?.content.match(/from '\.\/defaultSchema\.js'/g)).toHaveLength(1);
+    expect(typeCheck(dir)).toBe('');
+  });
 });
