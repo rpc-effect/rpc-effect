@@ -451,6 +451,67 @@ describe('hydrate', () => {
     absentBrowserQc.clear();
   });
 
+  test('infinite query hydration accepts a class cursor kept as its constructor input', () => {
+    class Cur extends Schema.Class<Cur>('Cur')({ id: Schema.String }) {}
+    const classRouter = Router.make({
+      byCursor: query({
+        payload: { cursor: Schema.optional(Cur) },
+        success: Schema.Struct({ label: Schema.String }),
+      }),
+    });
+    const classHelpers = createHydrationHelpers(classRouter);
+    const serverQc = makeQueryClient();
+    const browserQc = makeQueryClient();
+    const key = [['byCursor'], { type: 'infinite' }] as const;
+
+    // The RPC client constructs `Cur` for the request; the cached page param stays the plain input.
+    serverQc.setQueryData(key, {
+      pages: [{ label: 'first' }, { label: 'second' }],
+      pageParams: [undefined, { id: 'a' }],
+    });
+
+    const wire: DehydratedState = JSON.parse(JSON.stringify(classHelpers.dehydrate(serverQc)));
+    classHelpers.hydrate(browserQc, wire);
+
+    const pageParams = browserQc.getQueryData<{ pageParams: ReadonlyArray<unknown> }>(
+      key,
+    )?.pageParams;
+    expect(pageParams?.[0]).toBeUndefined();
+    expect(pageParams?.[1]).toBeInstanceOf(Cur);
+    expect(pageParams?.[1]).toMatchObject({ id: 'a' });
+
+    serverQc.clear();
+    browserQc.clear();
+  });
+
+  test('infinite query hydration keeps an absent page param distinct from a cursor encoded as a missing key', () => {
+    const keyRouter = Router.make({
+      optionKey: query({
+        payload: { cursor: Schema.OptionFromOptionalKey(Schema.String) },
+        success: Schema.Struct({ label: Schema.String }),
+      }),
+    });
+    const keyHelpers = createHydrationHelpers(keyRouter);
+    const serverQc = makeQueryClient();
+    const browserQc = makeQueryClient();
+    const key = [['optionKey'], { type: 'infinite' }] as const;
+
+    serverQc.setQueryData(key, {
+      pages: [{ label: 'absent' }, { label: 'none' }, { label: 'some' }],
+      pageParams: [undefined, Option.none(), Option.some('p3')],
+    });
+
+    const wire: DehydratedState = JSON.parse(JSON.stringify(keyHelpers.dehydrate(serverQc)));
+    keyHelpers.hydrate(browserQc, wire);
+
+    expect(browserQc.getQueryData<{ pageParams: ReadonlyArray<unknown> }>(key)?.pageParams).toEqual(
+      [undefined, Option.none(), Option.some('p3')],
+    );
+
+    serverQc.clear();
+    browserQc.clear();
+  });
+
   test('infinite query hydration keeps raw null distinct from schema-encoded null', () => {
     const nullRouter = Router.make({
       optionalString: query({

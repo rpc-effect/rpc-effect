@@ -172,7 +172,11 @@ const isInfiniteData = (value: unknown): value is InfiniteDataLike =>
 
 interface EncodedPageParamBox {
   readonly cursor?: unknown;
+  /** An absent (`undefined`) page param: a schema may encode a present cursor as a missing key. */
+  readonly absent?: true;
 }
+
+const ABSENT: EncodedPageParamBox = { absent: true };
 
 type EncodedPageParam = null | EncodedPageParamBox;
 
@@ -209,15 +213,21 @@ const pageParamCodecOf = (rpc: ProcedureInfo['rpc']): PageParamCodec => {
       },
     };
   } else {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- erased to the untyped JSON codec of `{ cursor?: ... }`
-    const codec = Schema.toCodecJson(
-      Schema.Struct({ cursor: Schema.optionalKey(cursorField) }),
-    ) as unknown as Schema.Codec<EncodedPageParamBox>;
-    const encodeCursor = Schema.encodeUnknownSync(codec);
+    // The field as the payload declares it: an absent param never reaches the schema (`ABSENT`),
+    // so `{}` always means a cursor the schema encodes as a missing key (`OptionFromOptionalKey`).
+    const box = Schema.Struct({ cursor: cursorField });
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- erased to the untyped JSON codec of `{ cursor: ... }`
+    const codec = Schema.toCodecJson(box) as unknown as Schema.Codec<EncodedPageParamBox>;
+    const encodeBox = Schema.encodeUnknownSync(codec);
+    // Like the RPC client (`payloadSchema.make`), accept constructor inputs: a cached page param
+    // can be the plain input of a `Schema.Class` cursor the client constructed for the request.
+    const encodeCursor = (value: { readonly cursor: unknown }): EncodedPageParamBox =>
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `make` validates the erased input
+      encodeBox(box.make(value));
     const decodeCursor = Schema.decodeUnknownSync(codec);
     cached = {
       encode: (param) => {
-        if (param === undefined) return {};
+        if (param === undefined) return ABSENT;
         if (param === null) {
           try {
             return encodeCursor({ cursor: null });
@@ -232,7 +242,7 @@ const pageParamCodecOf = (rpc: ProcedureInfo['rpc']): PageParamCodec => {
       decode: (encoded) => {
         if (encoded === null) return null;
         if (!isEncodedPageParamBox(encoded)) throw new Error('expected encoded page param');
-        if (!('cursor' in encoded)) return undefined;
+        if (encoded.absent === true) return undefined;
         return decodeCursor(encoded).cursor;
       },
     };
