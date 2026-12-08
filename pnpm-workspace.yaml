@@ -27,7 +27,7 @@ catalog:
   '@tanstack/react-router': ^1.170.41
   electron: ^44.5.1
   '@playwright/test': ^1.64.1
-  vite-plus: 1.4.0
+  vite-plus: 1.5.1
   unplugin: ^3.4.0
   rollup: ^4.67.5
   esbuild: ^0.21.5
