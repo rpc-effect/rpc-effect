@@ -25,6 +25,8 @@ describe('generated local names', () => {
     expect(result.errors).toEqual([]);
     const client = result.files.find((file) => file.path.endsWith('router.client.gen.ts'));
     expect(client?.content).toContain('__Schema.suspend(');
+    // A binding used only as a computed key is imported too.
+    expect(client?.content).toMatch(/import \{[^}]*\bdynamicKey\b[^}]*\} from '\.\/schemas\.js'/);
     expect(typeCheck(dir)).toBe('');
   });
 });

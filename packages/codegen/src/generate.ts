@@ -44,6 +44,7 @@ import {
   isArrowFunction,
   isCallExpression,
   isClassDeclaration,
+  isComputedPropertyName,
   isFunctionExpression,
   isHeritageClause,
   isIdentifier,
@@ -474,6 +475,8 @@ class References {
         return;
       }
       if (isPropertyAssignment(node)) {
+        // A computed key (`[key]: ...`) references bindings too; a plain key does not.
+        if (isComputedPropertyName(node.name)) visit(node.name.expression);
         visit(node.initializer);
         return;
       }

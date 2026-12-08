@@ -7,3 +7,6 @@ export const __i2 = Schema.String;
 export const __r0 = Schema.String;
 export const __r1 = Schema.String;
 export const __r2 = Schema.String;
+
+// Used only as a computed key of a schema expression.
+export const dynamicKey = 'dynamic';
