@@ -53,7 +53,7 @@ describe('recursive collection aliases', () => {
       expect(code).toContain('__Schema.mutable(__Schema.Tuple(');
       // The router-local `Label` argument is expanded, not imported.
       expect(code).toContain('<"a" | "b">');
-      expect(code).not.toMatch(/import[^;]*\bLabel\b/);
+      expect(code).not.toMatch(/import[^;]*\b(?:Label|Maybe)\b/);
     }
   });
 
@@ -90,6 +90,10 @@ describe('recursive collection aliases', () => {
       expect(await invokeZero(Reflect.get(client, 'labeled'))).toEqual({
         label: 'a',
         children: [{ label: 'b', children: [] }],
+      });
+      expect(await invokeZero(Reflect.get(client, 'maybeLabeled'))).toEqual({
+        label: null,
+        children: [{ label: 'x', children: [] }],
       });
       expect(await invokeZero(Reflect.get(client, 'json'))).toEqual({
         label: 'root',

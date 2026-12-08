@@ -892,9 +892,10 @@ const toSchema = (gen: ModuleGen, type: Type): string => {
 };
 
 /**
- * A nonrecursive union alias (`type Label = 'a' | 'b'`) as its members, so the generated module
- * needs no import of it (it may be declared in the router module). `undefined` for a recursive
- * union (`JsonValue`) or one whose members cannot be written: those keep their name.
+ * A nonrecursive union alias (`type Label = 'a' | 'b'`, or an instantiation like `Maybe<string>`)
+ * as its members, so the generated module needs no import of it (it may be declared in the
+ * router module). `undefined` for a recursive union (`JsonValue`) or one whose members cannot be
+ * written: those keep their name.
  */
 const unionAliasMembers = (gen: ModuleGen, type: Type, seen: Set<number>): string | undefined => {
   const visit = gen.visits.get(type.id);
@@ -930,7 +931,7 @@ const typeText = (gen: ModuleGen, type: Type, seen = new Set<number>()): string 
     const declFile = decl === undefined ? undefined : program.getSourceFile(decl.path);
     const isLib = declFile !== undefined && program.isSourceFileDefaultLibrary(declFile);
     const args = type.getAliasTypeArguments();
-    if (!isLib && args.length === 0) {
+    if (!isLib) {
       const members = unionAliasMembers(gen, type, seen);
       if (members !== undefined) return members;
     }
