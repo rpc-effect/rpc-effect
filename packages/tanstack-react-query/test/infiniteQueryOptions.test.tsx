@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 // Port of trpc/packages/tanstack-react-query/test/infiniteQueryOptions.test.tsx
-import type { ClientError } from '@rpc-effect/core';
+import { createClient, localLink } from '@rpc-effect/client';
+import { query as defineQuery, Router, type ClientError } from '@rpc-effect/core';
+import { Handlers } from '@rpc-effect/server';
 import {
+  QueryClient,
   skipToken,
   useInfiniteQuery,
   useQueryClient,
@@ -9,8 +12,10 @@ import {
   type InfiniteData,
 } from '@tanstack/react-query';
 import { act, fireEvent } from '@testing-library/react';
+import { Effect, Schema } from 'effect';
 import * as React from 'react';
 import { describe, expect, expectTypeOf, test } from 'vite-plus/test';
+import { createRpcOptionsProxy } from '../src/index.js';
 import type { Post } from './fixtures.js';
 import { testReactResource, waitFor } from './helpers.js';
 
@@ -248,5 +253,71 @@ describe('infiniteQueryOptions', () => {
     expect(data.pageParams).toEqual([2]);
     expect(data.pages[0]?.items.map((post) => post.title)).toEqual(['Post 3']);
     expect(ctx.state.listCalls).toEqual([{ limit: 1, cursor: 2 }]);
+  });
+
+  test('preserves user direction input in infinite-query cache keys and filters', async () => {
+    const calls: Array<{
+      readonly direction: 'asc' | 'desc';
+      readonly cursor?: number | undefined;
+    }> = [];
+    const feedRouter = Router.make({
+      feed: defineQuery({
+        payload: {
+          direction: Schema.Literals(['asc', 'desc']),
+          cursor: Schema.optional(Schema.Finite),
+        },
+        success: Schema.String,
+      }),
+    });
+    const client = createClient(feedRouter, {
+      link: localLink({
+        handlers: Handlers.make(feedRouter, {
+          feed: (input) =>
+            Effect.sync(() => {
+              calls.push(input);
+              return input.direction;
+            }),
+        }),
+      }),
+    });
+    const queryClient = new QueryClient();
+    const rpc = createRpcOptionsProxy({ client, queryClient });
+
+    try {
+      const ascOpts = rpc.feed.infiniteQueryOptions(
+        { direction: 'asc', cursor: 1 },
+        { getNextPageParam: () => null, staleTime: Infinity },
+      );
+      const descOpts = rpc.feed.infiniteQueryOptions(
+        { direction: 'desc', cursor: 2 },
+        { getNextPageParam: () => null, staleTime: Infinity },
+      );
+
+      expect(ascOpts.queryKey).toEqual([
+        ['feed'],
+        { input: { direction: 'asc' }, type: 'infinite' },
+      ]);
+      expect(descOpts.queryKey).toEqual([
+        ['feed'],
+        { input: { direction: 'desc' }, type: 'infinite' },
+      ]);
+      expect(rpc.feed.infiniteQueryKey({ direction: 'asc', cursor: 99 })).toEqual(ascOpts.queryKey);
+      expect(rpc.feed.infiniteQueryFilter({ direction: 'desc', cursor: 99 }).queryKey).toEqual(
+        descOpts.queryKey,
+      );
+
+      const asc = await queryClient.fetchInfiniteQuery(ascOpts);
+      const desc = await queryClient.fetchInfiniteQuery(descOpts);
+
+      expect(asc.pages).toEqual(['asc']);
+      expect(desc.pages).toEqual(['desc']);
+      expect(calls).toEqual([
+        { direction: 'asc', cursor: 1 },
+        { direction: 'desc', cursor: 2 },
+      ]);
+    } finally {
+      queryClient.clear();
+      await client.dispose();
+    }
   });
 });

@@ -100,8 +100,8 @@ export const parseQueryKey = (
  * Builds a query key (tRPC's `getQueryKeyInternal`, exported as `getQueryKey`):
  * `[path, { input?, type }]`, `[path]` for `type: "any"` without input, `[]` for the root path;
  * `[[prefix], ...]` with a prefix. `input` is omitted when `undefined` or `skipToken`; infinite
- * keys drop the `cursor` and `direction` of the input. Dotted path parts (`"post.byId"`) are
- * split.
+ * keys drop the `cursor` of the input (preserving all other user fields, including `direction`).
+ * Dotted path parts (`"post.byId"`) are split.
  *
  * Prefer the proxy helpers (`rpc.post.byId.queryKey(input)`), which are data-tagged; use this
  * only when you have a path but no proxy. `input` is used as given, while the proxy helpers put
@@ -125,8 +125,8 @@ export const getQueryKeyInternal = (opts: {
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the root key `[]` is the one key outside the tuple type; TanStack matches it as a prefix of every key
       return path.length > 0 ? [path] : ([] as unknown as RpcQueryKeyWithoutPrefix);
     }
-    if (type === 'infinite' && isObject(input) && ('direction' in input || 'cursor' in input)) {
-      const { cursor: _cursor, direction: _direction, ...rest } = input;
+    if (type === 'infinite' && isObject(input) && 'cursor' in input) {
+      const { cursor: _cursor, ...rest } = input;
       return [path, { input: rest, type: 'infinite' }];
     }
     return [

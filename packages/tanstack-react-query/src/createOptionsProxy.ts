@@ -103,8 +103,9 @@ type InfiniteQueryTag<TDef extends ResolverDef> = DataTag<
  *
  * - Present only when the input type has an optional `cursor` (or no input at all); otherwise
  *   `infiniteQueryOptions` does not exist on the procedure.
- * - Infinite keys are `[path, { input, type: "infinite" }]` with `cursor` (and `direction`)
- *   removed from `input`, so every page lives under one key.
+ * - Infinite keys are `[path, { input, type: "infinite" }]` with `cursor` removed from `input`,
+ *   so every page lives under one key (other user fields, including `direction`, remain part of
+ *   the cache key).
  *
  * @see {@link RpcInfiniteQueryOptions}
  * @category models
