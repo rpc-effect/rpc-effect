@@ -3,7 +3,7 @@
 Typed clients for [`@rpc-effect/core`](../core) routers: a tRPC-style **Promise client**
 (`client.post.byId(input)`), an **Effect client** (`client.$effect.post.byId(input)`), and
 subscriptions as `AsyncIterable` / `Stream`. Each call goes through a **link** (`httpLink`,
-`httpBatchLink`, `wsLink` or `localLink`) built on `effect/rpc`.
+`httpBatchLink`, `wsLink`, `localLink` or `splitLink`) built on `effect/rpc`.
 
 - Results are decoded with the procedure's schemas. A `Schema.Class` arrives as a real instance
   with working methods, and `Date` fields arrive as `Date`.
@@ -31,9 +31,9 @@ Query (`@rpc-effect/tanstack-react-query`, which wraps this client).
 
 **Entry points**
 
-| import path          | exports                                                                                                                                                                                                                                                                                                                                                               | source                                                                       |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `@rpc-effect/client` | `createClient`, `httpLink`, `httpBatchLink`, `wsLink`, `localLink`, `Link` (`make`, `fromProtocol`); types `Client`, `ClientMethods`, `CreateClientOptions`, `ProcedureCallOptions`, `EffectCallOptions`, `HttpLinkOptions`, `HttpBatchLinkOptions`, ...; re-exports `RpcDefect`, `RpcTransportError`, `RpcInterrupted`, `ClientError`, `isClientInfrastructureError` | `src/index.ts` → `src/Client.ts`, `src/Link.ts` (errors: `@rpc-effect/core`) |
+| import path          | exports                                                                                                                                                                                                                                                                                                                                                                                                                      | source                                                                       |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `@rpc-effect/client` | `createClient`, `httpLink`, `httpBatchLink`, `wsLink`, `localLink`, `splitLink`, `Link` (`make`, `fromProtocol`); types `Client`, `ClientMethods`, `CreateClientOptions`, `ProcedureCallOptions`, `EffectCallOptions`, `HttpLinkOptions`, `HttpBatchLinkOptions`, `SplitLinkOperation`, `SplitLinkOptions`, ...; re-exports `RpcDefect`, `RpcTransportError`, `RpcInterrupted`, `ClientError`, `isClientInfrastructureError` | `src/index.ts` → `src/Client.ts`, `src/Link.ts` (errors: `@rpc-effect/core`) |
 
 **Golden path**
 

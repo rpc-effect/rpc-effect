@@ -11,12 +11,13 @@ The verification commands below include that build.
 
 ## Select the checks
 
-| Change                                                        | Verification                                                      |
-| ------------------------------------------------------------- | ----------------------------------------------------------------- |
-| One package's implementation or JSDoc                         | `node scripts/verify-package.mjs <name>`                          |
-| Shared contracts, transports, multiple packages, or toolchain | `pnpm ready`                                                      |
-| Documentation site content                                    | `pnpm exec vp run -r build` then `pnpm docs:build`                |
-| Markdown-only agent guidance or README                        | Check links and command accuracy; run `pnpm check` for formatting |
+| Change                                                        | Verification                                                                                           |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| One package's implementation or JSDoc                         | `node scripts/verify-package.mjs <name>`                                                               |
+| Shared contracts, transports, multiple packages, or toolchain | `pnpm ready`                                                                                           |
+| Documentation site content or public API docs                 | `pnpm exec vp run -r build && pnpm -C site docs:snippets && pnpm docs:build && pnpm -C site docs:test` |
+| `test/PARITY.md` or `docs/trpc-test-parity.manual.md`         | `node scripts/sync-parity-table.mjs && node scripts/verify-parity-table.mjs`                           |
+| Markdown-only agent guidance or README                        | Check links and command accuracy; run `pnpm check` for formatting                                      |
 
 The package helper builds the workspace and checks formatting, lint with warnings denied, and
 repository types, then runs the selected package's runtime tests, type tests, and JSDoc examples.
@@ -37,8 +38,9 @@ For RPC tests, use `@rpc-effect/test-utils` and its documented harness:
 - In-process handler behavior: `testCaller`.
 - Dispose harnesses with `await using` or the documented scoped helper.
 
-Pair every typed-error claim with a `.test-d.ts` check. Update the package's `test/PARITY.md`
-when porting or changing tRPC coverage. API changes also update JSDoc and the package README's
+Pair every typed-error claim with a `.test-d.ts` check. When porting or changing tRPC coverage,
+update the package's `test/PARITY.md` and run `node scripts/sync-parity-table.mjs` followed by
+`node scripts/verify-parity-table.mjs`. API changes also update JSDoc and the package README's
 `For AI agents` section; the JSDoc verifier type-checks examples against built packages.
 
 Report the commands run and their results, including failures and checks not run.

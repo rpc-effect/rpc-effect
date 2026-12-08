@@ -82,4 +82,22 @@ describe('built site', () => {
   it('emits a 404 page', () => {
     expect(existsSync(join(dist, '404.html'))).toBe(true);
   });
+
+  it('emits LLM-ready documentation bundles', () => {
+    expect(existsSync(join(dist, 'llms.txt'))).toBe(true);
+    expect(existsSync(join(dist, 'llms-full.txt'))).toBe(true);
+    for (const pkg of [
+      'core',
+      'server',
+      'client',
+      'tanstack-react-query',
+      'next',
+      'start',
+      'electron',
+      'test-utils',
+      'codegen',
+    ]) {
+      expect(existsSync(join(dist, 'llms', `${pkg}.txt`))).toBe(true);
+    }
+  });
 });

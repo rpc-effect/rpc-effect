@@ -1,17 +1,17 @@
 /**
- * Transports for `createClient`: `httpLink`, `httpBatchLink`, `wsLink`, `localLink` and custom
- * `Link`s.
+ * Transports for `createClient`: `httpLink`, `httpBatchLink`, `wsLink`, `localLink`, `splitLink`
+ * and custom `Link`s.
  *
  * A link turns the router's `RpcGroup` into a connected `effect/rpc` `RpcClient`. Network links
  * wrap an `RpcClient.Protocol` (`layerProtocolHttp`, `layerProtocolSocket`) and must match the
  * server's protocol and serialization (`@rpc-effect/server` defaults: HTTP + NDJSON);
- * `localLink` runs the handlers in-process with no serialization.
+ * `localLink` runs the handlers in-process with no serialization; `splitLink` routes each call
+ * between two links by kind, path, annotations, input or headers.
  *
  * @since 0.1.0
  */
 import { ProcedureKind } from '@rpc-effect/core';
-import { Context, Effect, Layer } from 'effect';
-import type { Scope } from 'effect';
+import { Context, Effect, Layer, Scope, Stream } from 'effect';
 import {
   FetchHttpClient,
   Headers,
@@ -19,8 +19,8 @@ import {
   HttpClientError,
   HttpClientRequest,
 } from 'effect/http';
-import { RpcClient, RpcSerialization, RpcServer } from 'effect/rpc';
-import type { Rpc, RpcClientError, RpcGroup, RpcMessage } from 'effect/rpc';
+import { RpcClient, RpcClientError, RpcSerialization, RpcServer } from 'effect/rpc';
+import type { Rpc, RpcGroup, RpcMessage } from 'effect/rpc';
 import { Socket } from 'effect/socket';
 
 const TypeId = '~@rpc-effect/client/Link' as const;
@@ -607,5 +607,199 @@ export const localLink = <Handlers>(options: LocalLinkOptions<Handlers>): Link<H
       });
       toClient = write;
       return client;
+    }),
+  );
+
+/**
+ * Call metadata passed to the `condition` predicate of {@link splitLink}.
+ *
+ * **Details**
+ *
+ * - `path` is the dot-joined procedure tag (`"post.byId"`).
+ * - `kind` is `"query"`, `"mutation"` or `"subscription"`.
+ * - `annotations` carries every key attached with `.annotate(Key, value)` on the procedure; read a
+ *   key with `Context.get(op.annotations, Key)`.
+ * - `input` is the payload passed to the call (`undefined` for procedures without input).
+ * - `headers` are the resolved rpc headers for this call (client-level, `withHeaders` and
+ *   per-call headers merged).
+ *
+ * @see {@link SplitLinkOptions}
+ * @see {@link splitLink}
+ * @category models
+ * @since 0.1.0
+ */
+export interface SplitLinkOperation {
+  /** The procedure's dot-joined path (its rpc tag), e.g. `"post.byId"`. */
+  readonly path: string;
+  /** The procedure kind: `"query"`, `"mutation"` or `"subscription"`. */
+  readonly kind: ProcedureKind;
+  /** Procedure annotations set with `.annotate(Key, value)`. */
+  readonly annotations: Context.Context<never>;
+  /** The input passed to the call (`undefined` when the procedure takes no input). */
+  readonly input: unknown;
+  /** Resolved rpc headers for this call. */
+  readonly headers: Headers.Headers;
+}
+
+/**
+ * Options of {@link splitLink}.
+ *
+ * @see {@link SplitLinkOperation}
+ * @see {@link splitLink}
+ * @category options
+ * @since 0.1.0
+ */
+export interface SplitLinkOptions<TrueHandlers = unknown, FalseHandlers = unknown> {
+  /**
+   * Decides which branch handles a call: `true` routes to `options.true`, `false` to
+   * `options.false`. Evaluated once per call; throwing fails the call with `RpcTransportError`.
+   */
+  readonly condition: (op: SplitLinkOperation) => boolean;
+  /** Link used when `condition(op)` returns `true`. */
+  readonly true: Link<TrueHandlers>;
+  /** Link used when `condition(op)` returns `false`. */
+  readonly false: Link<FalseHandlers>;
+}
+
+/**
+ * Routes each call to one of two links based on a per-call predicate (tRPC's `splitLink`).
+ *
+ * **When to use**
+ *
+ * Use when different procedures or calls need different transports on one client — for example,
+ * sending `subscription` procedures over {@link wsLink} while keeping queries and mutations on
+ * {@link httpBatchLink}, or routing annotated / header-flagged calls to a separate endpoint.
+ *
+ * **Details**
+ *
+ * - Both branch links are built lazily on the first call routed to them and cached for the
+ *   lifetime of the client. A branch that no call ever selects is never connected (so routing
+ *   subscriptions to `wsLink` opens no WebSocket until a subscription actually runs).
+ * - Disposing the client (`client.dispose()`) releases every branch that was initialized.
+ * - `splitLink` calls can be nested in `true` or `false` to route across more than two links.
+ * - If `condition(op)` throws, the call fails with `RpcTransportError` (same as a throwing
+ *   `headers()` function) without breaking subsequent calls.
+ *
+ * **Gotchas**
+ *
+ * - When a branch is a {@link localLink}, `createClient` still requires that link's handler layer
+ *   to cover the router's procedures because `condition` is evaluated dynamically at call time.
+ * - `op.headers` contains the client's rpc headers (`createClient({ headers })`, `withHeaders`,
+ *   per-call `{ headers }`), not transport-level `httpLink({ headers })` headers.
+ *
+ * **Example** (Subscriptions over WebSocket, queries and mutations over batched HTTP)
+ *
+ * ```ts
+ * import { Schema } from 'effect';
+ * import { query, Router, subscription } from '@rpc-effect/core';
+ * import { createClient, httpBatchLink, splitLink, wsLink } from '@rpc-effect/client';
+ *
+ * const appRouter = Router.make({
+ *   health: query({ success: Schema.Literal('ok') }),
+ *   ticks: subscription({ success: Schema.Finite }),
+ * });
+ *
+ * const client = createClient(appRouter, {
+ *   link: splitLink({
+ *     condition: (op) => op.kind === 'subscription',
+ *     true: wsLink({ url: 'ws://localhost:3000/rpc' }),
+ *     false: httpBatchLink({ url: 'http://localhost:3000/rpc' }),
+ *   }),
+ * });
+ *
+ * const status = await client.health(); // sent over httpBatchLink; no WebSocket opened yet
+ * await client.dispose();
+ * ```
+ *
+ * @see {@link SplitLinkOptions}
+ * @see {@link SplitLinkOperation}
+ * @category links
+ * @since 0.1.0
+ */
+export const splitLink = <TrueHandlers = unknown, FalseHandlers = unknown>(
+  options: SplitLinkOptions<TrueHandlers, FalseHandlers>,
+): Link<TrueHandlers & FalseHandlers> =>
+  make(<Rpcs extends Rpc.Any>(group: RpcGroup.RpcGroup<Rpcs>) =>
+    Effect.gen(function* () {
+      const scope = yield* Effect.scope;
+      const context = yield* Effect.context<Rpc.MiddlewareClient<Rpcs>>();
+      const getTrue = yield* Effect.cached(
+        options.true.makeClient(group).pipe(Effect.provideContext(context), Scope.provide(scope)),
+      );
+      const getFalse = yield* Effect.cached(
+        options.false.makeClient(group).pipe(Effect.provideContext(context), Scope.provide(scope)),
+      );
+
+      const select = (
+        op: SplitLinkOperation,
+      ): Effect.Effect<
+        RpcClient.RpcClient<Rpcs, RpcClientError.RpcClientError>,
+        RpcClientError.RpcClientError
+      > =>
+        Effect.try({
+          try: () => options.condition(op),
+          catch: (cause) =>
+            new RpcClientError.RpcClientError({
+              reason: new RpcClientError.RpcClientDefect({
+                message: 'The condition() function of splitLink threw',
+                cause,
+              }),
+            }),
+        }).pipe(Effect.flatMap((matched) => (matched ? getTrue : getFalse)));
+
+      const client: Record<string, unknown> = Object.create(null);
+      for (const rpc of group.requests.values()) {
+        const tag = rpc._tag;
+        const kind = Context.get(rpc.annotations, ProcedureKind);
+        const annotations = rpc.annotations;
+        if (kind === 'subscription') {
+          client[tag] = (input: unknown, callOptions?: { readonly headers?: Headers.Input }) =>
+            Stream.unwrap(
+              select({
+                path: tag,
+                kind,
+                annotations,
+                input,
+                headers:
+                  callOptions?.headers === undefined
+                    ? Headers.empty
+                    : Headers.fromInput(callOptions.headers),
+              }).pipe(
+                Effect.map((branch) => {
+                  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `branch` is an `RpcClient<Rpcs>` and `tag` is a subscription rpc in `group`
+                  const call = Reflect.get(branch, tag) as (
+                    payload: unknown,
+                    opts?: { readonly headers?: Headers.Input },
+                  ) => Stream.Stream<unknown, unknown>;
+                  return call(input, callOptions);
+                }),
+              ),
+            );
+        } else {
+          client[tag] = (input: unknown, callOptions?: { readonly headers?: Headers.Input }) =>
+            select({
+              path: tag,
+              kind,
+              annotations,
+              input,
+              headers:
+                callOptions?.headers === undefined
+                  ? Headers.empty
+                  : Headers.fromInput(callOptions.headers),
+            }).pipe(
+              Effect.flatMap((branch) => {
+                // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `branch` is an `RpcClient<Rpcs>` and `tag` is a query/mutation rpc in `group`; the domain error union is restored by `Client<R>`
+                const call = Reflect.get(branch, tag) as (
+                  payload: unknown,
+                  opts?: { readonly headers?: Headers.Input },
+                ) => Effect.Effect<unknown, unknown>;
+                // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- the erased domain error union is restored by `Client<R>`
+                return call(input, callOptions);
+              }),
+            );
+        }
+      }
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every tag in `group` is populated above and delegates to a branch `RpcClient<Rpcs, RpcClientError>`
+      return client as unknown as RpcClient.RpcClient<Rpcs, RpcClientError.RpcClientError>;
     }),
   );

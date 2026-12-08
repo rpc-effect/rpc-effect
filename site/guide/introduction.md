@@ -34,6 +34,7 @@ serialization formats, `RpcMiddleware`, `RpcTest`.
 | `@rpc-effect/start`                | TanStack Start: server route, isomorphic client, loaders               |
 | `@rpc-effect/electron`             | Electron: server in the main process, client in a renderer             |
 | `@rpc-effect/test-utils`           | test against a real server (Vitest helpers)                            |
+| `@rpc-effect/codegen`              | generate schemas from handler types (CLI + Vite / bundler plugins)     |
 
 ## How it maps
 

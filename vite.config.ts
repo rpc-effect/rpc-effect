@@ -27,6 +27,9 @@ export default defineConfig({
       'site/.vitepress/cache/**',
       'site/.vitepress/dist/**',
       'site/api/**',
+      'site/public/llms/**',
+      'site/public/llms.txt',
+      'site/public/llms-full.txt',
       // Written by the TanStack Router plugin on every build; it asks to be left unlinted.
       'examples/*/src/routeTree.gen.ts',
       // Written by @rpc-effect/codegen (its test fixtures): one-line chains, `Schema.Number` for
@@ -129,6 +132,9 @@ export default defineConfig({
       'site/.vitepress/cache/**',
       'site/.vitepress/dist/**',
       'site/api/**',
+      'site/public/llms/**',
+      'site/public/llms.txt',
+      'site/public/llms-full.txt',
       'examples/*/src/routeTree.gen.ts',
       'packages/codegen/test/fixtures/**/*.gen.ts',
       'packages/codegen/test/.tmp/**',

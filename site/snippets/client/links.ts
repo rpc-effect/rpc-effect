@@ -1,4 +1,11 @@
-import { createClient, httpLink, localLink, wsLink } from '@rpc-effect/client';
+import {
+  createClient,
+  httpBatchLink,
+  httpLink,
+  localLink,
+  splitLink,
+  wsLink,
+} from '@rpc-effect/client';
 import { toWebHandler } from '@rpc-effect/server';
 
 import { appRouter } from '@/router';
@@ -39,4 +46,16 @@ const viaHandler = createClient(appRouter, {
 });
 // #endregion fetch
 
-void [overHttp, overWs, inProcess, viaHandler];
+// #region split
+// Route subscriptions over WebSocket while batching queries over HTTP.
+// Each branch connects lazily on the first call routed to it.
+const split = createClient(appRouter, {
+  link: splitLink({
+    condition: (op) => op.kind === 'subscription',
+    true: wsLink({ url: 'wss://api.example.com/ws', retryTransientErrors: true }),
+    false: httpBatchLink({ url: 'https://api.example.com/rpc' }),
+  }),
+});
+// #endregion split
+
+void [overHttp, overWs, inProcess, viaHandler, split];

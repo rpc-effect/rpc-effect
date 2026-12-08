@@ -47,3 +47,6 @@ jobs:
 
       - name: JSDoc contract and examples
         run: node scripts/verify-jsdoc.mjs
+
+      - name: tRPC parity table
+        run: node scripts/verify-parity-table.mjs

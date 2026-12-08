@@ -6,7 +6,8 @@ section of each package you touch. For a task with an approved design or plan in
 `docs/superpowers/`, read the relevant document; keep shared contracts in tracked files.
 
 Before choosing tests or handing back code changes, read
-[the verification skill](.agents/skills/verify-effect-trpc/SKILL.md).
+[the verification skill](.agents/skills/verify-effect-trpc/SKILL.md). When changing public exports,
+JSDoc, READMEs, or site guides, also read [the docs-and-api skill](.agents/skills/docs-and-api/SKILL.md).
 
 ## Toolchain (Vite+, tsgo, Oxlint)
 
@@ -82,5 +83,5 @@ When unsure, grep `node_modules/effect/dist/**/*.d.ts` — do not trust memory o
 
 - [ ] Verification scope selected and commands passed per the verification skill.
 - [ ] Changed API documented in JSDoc and the package README, including `## For AI agents`.
-- [ ] `test/PARITY.md` updated when adding or changing ported tRPC coverage.
+- [ ] `test/PARITY.md` updated and `docs/trpc-test-parity.md` synced/verified (`node scripts/sync-parity-table.mjs && node scripts/verify-parity-table.mjs`) when adding or changing ported tRPC coverage.
 - [ ] Handback states what changed, commands run, and any failures or checks not run.
