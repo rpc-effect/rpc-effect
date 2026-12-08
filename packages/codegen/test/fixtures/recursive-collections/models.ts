@@ -11,3 +11,10 @@ export type JsonValue =
   | null
   | ReadonlyArray<JsonValue>
   | { readonly [key: string]: JsonValue };
+export type MutableTupleTree = [string, MutableTupleTree[]];
+export interface LabeledTree<L> {
+  readonly label: L;
+  readonly children: ReadonlyArray<LabeledTree<L>>;
+}
+export type MutableMapTree = Map<string, MutableMapTree>;
+export type MutableSetTree = Set<MutableSetTree>;

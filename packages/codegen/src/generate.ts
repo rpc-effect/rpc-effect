@@ -713,6 +713,8 @@ interface VisitingState {
   readonly type: Type;
   name: string | undefined;
   typeLocal: string | undefined;
+  /** A mutable `Map` / `Set` inside it: no schema decodes to one, so it cannot be hoisted. */
+  mutableCollection: string | undefined;
 }
 
 type VisitState = VisitingState | { readonly status: 'hoisted'; readonly name: string };
@@ -831,6 +833,12 @@ const toSchema = (gen: ModuleGen, type: Type): string => {
       );
     if (collection !== undefined && isGlobal) {
       if (symbol.name === 'Date') return collection([]);
+      if (symbol.name === 'Map' || symbol.name === 'Set') {
+        // Decoded as `ReadonlyMap` / `ReadonlySet`: fine inline, but no schema satisfies the
+        // annotation of an enclosing recursive type hoisted as `Codec<T>` (checked on hoisting).
+        for (const visit of gen.visits.values())
+          if (visit.status === 'visiting') visit.mutableCollection ??= symbol.name;
+      }
       return withRecursionGuard(gen, type, () =>
         collection(
           (isReference(type) ? checker.getTypeArguments(type) : []).map((t) => toSchema(gen, t)),
@@ -853,11 +861,14 @@ const toSchema = (gen: ModuleGen, type: Type): string => {
         );
         // `[A, ...B[], C]`: the elements after the rest are required (the checker normalizes so).
         const rest = flags.findIndex((flag) => (flag & ElementFlags.Rest) !== 0);
-        return rest === -1
-          ? `${S}.Tuple([${elements.join(', ')}])`
-          : `${S}.TupleWithRest(${S}.Tuple([${elements.slice(0, rest).join(', ')}]), [${elements
-              .slice(rest)
-              .join(', ')}])`;
+        const tuple =
+          rest === -1
+            ? `${S}.Tuple([${elements.join(', ')}])`
+            : `${S}.TupleWithRest(${S}.Tuple([${elements.slice(0, rest).join(', ')}]), [${elements
+                .slice(rest)
+                .join(', ')}])`;
+        // `[A, B]` is mutable, `readonly [A, B]` is not: keep the difference, as for arrays.
+        return target.isTupleType() && !target.readonly ? `${S}.mutable(${tuple})` : tuple;
       });
     }
     if (isReference(type) && checker.isArrayType(type)) {
@@ -881,6 +892,28 @@ const toSchema = (gen: ModuleGen, type: Type): string => {
 };
 
 /**
+ * A nonrecursive union alias (`type Label = 'a' | 'b'`) as its members, so the generated module
+ * needs no import of it (it may be declared in the router module). `undefined` for a recursive
+ * union (`JsonValue`) or one whose members cannot be written: those keep their name.
+ */
+const unionAliasMembers = (gen: ModuleGen, type: Type, seen: Set<number>): string | undefined => {
+  const visit = gen.visits.get(type.id);
+  if (!type.isUnionType() || seen.has(type.id) || visit?.name !== undefined) return undefined;
+  seen.add(type.id);
+  try {
+    return type
+      .getTypes()
+      .map((t) => typeText(gen, t, seen))
+      .join(' | ');
+  } catch (error) {
+    if (error instanceof Unmappable) return undefined;
+    throw error;
+  } finally {
+    seen.delete(type.id);
+  }
+};
+
+/**
  * A type as a type expression of the generated module (the annotation of a hoisted recursive
  * schema): named types are imported with their type arguments (`Tree<Label>`), global ones are
  * used by name.
@@ -895,11 +928,13 @@ const typeText = (gen: ModuleGen, type: Type, seen = new Set<number>()): string 
   if (alias !== undefined) {
     const decl = alias.valueDeclaration ?? alias.declarations[0];
     const declFile = decl === undefined ? undefined : program.getSourceFile(decl.path);
-    const name =
-      declFile !== undefined && program.isSourceFileDefaultLibrary(declFile)
-        ? alias.name
-        : gen.refs.symbol(alias, true);
+    const isLib = declFile !== undefined && program.isSourceFileDefaultLibrary(declFile);
     const args = type.getAliasTypeArguments();
+    if (!isLib && args.length === 0) {
+      const members = unionAliasMembers(gen, type, seen);
+      if (members !== undefined) return members;
+    }
+    const name = isLib ? alias.name : gen.refs.symbol(alias, true);
     if (args.length === 0) return name;
     if (seen.has(type.id))
       throw new Unmappable(
@@ -1009,6 +1044,7 @@ const withRecursionGuard = (gen: ModuleGen, type: Type, build: () => string): st
     type,
     name: undefined,
     typeLocal: undefined,
+    mutableCollection: undefined,
   };
   gen.visits.set(type.id, state);
   gen.namedDepth++;
@@ -1018,6 +1054,10 @@ const withRecursionGuard = (gen: ModuleGen, type: Type, build: () => string): st
       gen.visits.delete(type.id);
       return schema;
     }
+    if (state.mutableCollection !== undefined)
+      throw new Unmappable(
+        `the recursive type ${gen.ctx.checker.typeToString(type)} contains a ${state.mutableCollection}, which decodes as Readonly${state.mutableCollection}: use Readonly${state.mutableCollection} in it`,
+      );
     const typeLocal = resolveRecursiveType(gen, state);
     gen.hoisted.push(`const ${state.name}: ${S}.Codec<${typeLocal}, unknown> = ${schema};`);
     gen.visits.set(type.id, { status: 'hoisted', name: state.name });
@@ -1668,7 +1708,8 @@ export const createGenerator = (options: GenerateOptions): Generator => {
  * **Details**
  *
  * - Output types map structurally: primitives, literals, `Date`, arrays (`T[]` as
- *   `Schema.mutable(Schema.Array(...))`), tuples, plain object types, `Record<K, V>`,
+ *   `Schema.mutable(Schema.Array(...))`), tuples (mutable ones as `Schema.mutable`), plain object
+ *   types, `Record<K, V>`,
  *   `Map` / `Set` (as `ReadonlyMap` / `ReadonlySet`), `bigint`, unions, recursive named types
  *   (`Schema.suspend`), and Schema classes, which are imported from their declaring module.
  * - Error members that are Schema classes become the error schema; other failures (e.g. a
@@ -1683,6 +1724,8 @@ export const createGenerator = (options: GenerateOptions): Generator => {
  *
  * - A type with no schema (a plain class, a function, a type parameter) is an error with its
  *   location: add `.output(schema)` to that procedure.
+ * - A recursive type containing a mutable `Map` / `Set` is an error: they decode as `ReadonlyMap` /
+ *   `ReadonlySet`, which cannot satisfy the hoisted `Codec<T>`. Use the readonly collections.
  * - The client module imports what the copied schema expressions reference: keep schemas and
  *   middleware tags in modules the client can import (not in the router module itself).
  *

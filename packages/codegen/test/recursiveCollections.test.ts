@@ -49,6 +49,11 @@ describe('recursive collection aliases', () => {
       expect(code).toContain('__Schema.mutable(');
       expect(code).toContain('__Schema.Tuple(');
       expect(code).toContain('__Schema.ReadonlyMap(');
+      // A mutable tuple stays mutable (`Schema.mutable`), as `T[]` does.
+      expect(code).toContain('__Schema.mutable(__Schema.Tuple(');
+      // The router-local `Label` argument is expanded, not imported.
+      expect(code).toContain('<"a" | "b">');
+      expect(code).not.toMatch(/import[^;]*\bLabel\b/);
     }
   });
 
@@ -78,6 +83,14 @@ describe('recursive collection aliases', () => {
       expect(mapResult).toBeInstanceOf(Map);
       if (!(mapResult instanceof Map)) throw new Error('expected Map');
       expect([...mapResult.keys()]).toEqual(['child']);
+      expect(await invokeZero(Reflect.get(client, 'mutableTupleTree'))).toEqual([
+        'root',
+        [['leaf', []]],
+      ]);
+      expect(await invokeZero(Reflect.get(client, 'labeled'))).toEqual({
+        label: 'a',
+        children: [{ label: 'b', children: [] }],
+      });
       expect(await invokeZero(Reflect.get(client, 'json'))).toEqual({
         label: 'root',
         items: [1, true, null, ['nested']],
@@ -96,5 +109,17 @@ describe('recursive collection aliases', () => {
     });
     expect(localResult.files).toEqual([]);
     expect(localResult.errors.join('\n')).toMatch(/LocalTree is declared in the router module/);
+  });
+
+  it('reports recursive types containing a mutable Map or Set instead of writing modules that fail to type-check', () => {
+    const mutableResult = generate({
+      project: path.join(dir, 'tsconfig.json'),
+      routers: [path.join(dir, 'mutable.ts')],
+      write: false,
+    });
+    expect(mutableResult.files).toEqual([]);
+    const errors = mutableResult.errors.join('\n');
+    expect(errors).toMatch(/MutableMapTree contains a Map, which decodes as ReadonlyMap/);
+    expect(errors).toMatch(/MutableSetTree contains a Set, which decodes as ReadonlySet/);
   });
 });
