@@ -909,6 +909,9 @@ const objectSchema = (gen: ModuleGen, type: Type): string => {
       throw new Unmappable(`${checker.typeToString(type)} mixes properties and an index signature`);
     } else {
       const undefinedTypeId = checker.getUndefinedType().id;
+      // Outside exact mode `x?: T` accepts a present `undefined` (without `strictNullChecks` the
+      // checker shows no `undefined` member at all), so only exact mode keeps `optionalKey`.
+      const exact = gen.ctx.program.getCompilerOptions().exactOptionalPropertyTypes === true;
       const fields = properties.map((prop) => {
         const optional = (prop.flags & SymbolFlags.Optional) !== 0;
         const propType = checker.getTypeOfSymbol(prop);
@@ -920,9 +923,11 @@ const objectSchema = (gen: ModuleGen, type: Type): string => {
         // carries the checker's synthetic missing-property type rather than the real `undefined`
         // type (`checker.getUndefinedType()`). Only allow present `undefined` when real `undefined`
         // is in the property's type.
-        const allowsUndefined = members.some((m) => m.id === undefinedTypeId);
+        const allowsUndefined = !exact || members.some((m) => m.id === undefinedTypeId);
         const nonUndefined = members.filter((m) => (m.flags & TypeFlags.Undefined) === 0);
-        if (nonUndefined.length === 0) return `${key}: ${S}.optionalKey(${S}.Undefined)`;
+        // `x?: undefined`: `Undefined` already accepts a present `undefined`.
+        if (nonUndefined.length === 0)
+          return `${key}: ${S}.${exact ? 'optionalKey' : 'optional'}(${S}.Undefined)`;
         const value = unionSchema(gen, nonUndefined);
         return `${key}: ${S}.${allowsUndefined ? 'optional' : 'optionalKey'}(${value})`;
       });

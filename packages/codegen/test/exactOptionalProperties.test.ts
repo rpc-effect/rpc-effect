@@ -102,4 +102,16 @@ describe('exact optional-property semantics', () => {
       nick: 'ada',
     });
   });
+
+  it('keeps `x?: T` as Schema.optional outside exact mode (even without strictNullChecks)', () => {
+    const loose = generate({
+      project: path.join(dir, 'tsconfig.loose.json'),
+      routers: [path.join(dir, 'router.ts')],
+      write: false,
+    });
+    expect(loose.errors).toEqual([]);
+    const client = loose.files.find((file) => file.path.endsWith('router.client.gen.ts'));
+    expect(client?.content).toContain('nick: __Schema.optional(__Schema.String)');
+    expect(client?.content).not.toContain('optionalKey');
+  });
 });
