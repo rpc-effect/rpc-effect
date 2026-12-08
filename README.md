@@ -99,8 +99,37 @@ pnpm docs:check              # JSDoc contract + type-check every @example (after
 pnpm docs:dev                # the documentation site (site/), with the generated API reference
 pnpm docs:build              # build the site; fails on dead links
 pnpm ready                   # CI sequence: build, check, typecheck, tests, JSDoc
+pnpm changeset               # create a changeset for user-facing package changes
 node scripts/verify-package.mjs core # workspace build + repo checks, core tests and JSDoc
 ```
+
+## Releases
+
+Packages are versioned and published with [Changesets](https://changesets.dev) (`@changesets/cli` v3)
+and automated by [`.github/workflows/release.yml`](.github/workflows/release.yml):
+
+1. **In pull requests:** run `pnpm changeset` for any user-facing change to a publishable package in
+   `packages/*` and commit the generated `.changeset/*.md` file.
+   [`.github/workflows/changeset-status.yml`](.github/workflows/changeset-status.yml) posts a
+   non-blocking summary on every PR.
+2. **Version PR:** pushing changesets to `main` opens or updates a `Version Packages` PR that bumps
+   affected package versions, updates `CHANGELOG.md` files (with GitHub PR/commit links via
+   `@changesets/changelog-github`), and formats the result with `vp fmt`.
+3. **Publish:** merging the `Version Packages` PR builds all packages, packs tarballs in an isolated
+   job (`pnpm pack`, resolving `workspace:*` and `catalog:`), publishes them to npm via
+   [Trusted Publishing (OIDC)](https://docs.npmjs.com/trusted-publishers) with Sigstore provenance,
+   and creates git tags and GitHub Releases.
+
+Private packages (`@rpc-effect/e2e`, `@rpc-effect/site`, and `@rpc-effect-examples/*`) are ignored
+and never published.
+
+**One-time repository setup for maintainers:**
+
+- In GitHub repository settings (`Actions → General → Workflow permissions`), enable **Allow GitHub
+  Actions to create and approve pull requests**.
+- On npmjs.com, bootstrap each `@rpc-effect/*` package (initial publish with `pnpm release` if not
+  yet created on npm) and configure **Trusted Publisher** pointing to `rpc-effect/rpc-effect` and
+  workflow `release.yml`.
 
 ### Layout
 

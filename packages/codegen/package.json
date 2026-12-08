@@ -1,6 +1,16 @@
 {
   "name": "@rpc-effect/codegen",
   "version": "0.0.0",
+  "description": "Schema code generator, CLI, and bundler plugins for effect-trpc routers",
+  "homepage": "https://effect-trpc-docs.vercel.app",
+  "bugs": {
+    "url": "https://github.com/rpc-effect/rpc-effect/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rpc-effect/rpc-effect.git",
+    "directory": "packages/codegen"
+  },
   "bin": {
     "effect-trpc-codegen": "./dist/cli.mjs"
   },
@@ -73,6 +83,9 @@
       "default": "./dist/loader.mjs"
     }
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "vp pack",
     "test": "vp test"
@@ -93,5 +106,8 @@
   },
   "peerDependencies": {
     "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=22.18.0"
   }
 }

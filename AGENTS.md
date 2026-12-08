@@ -21,6 +21,7 @@ Always run commands through the project-local Vite+ CLI from the repository root
 | test everything                                     | `pnpm exec vp run -r test`                   |
 | build all packages                                  | `pnpm exec vp run -r build`                  |
 | JSDoc contract + type-check examples (after build)  | `node scripts/verify-jsdoc.mjs [<name>...]`  |
+| add a changeset for package changes                 | `pnpm changeset`                             |
 
 Build the workspace before checks on a fresh checkout: package exports resolve through `dist/`.
 `pnpm ready` runs the full CI sequence with the build first.

@@ -1,6 +1,16 @@
 {
   "name": "@rpc-effect/client",
   "version": "0.0.0",
+  "description": "Type-safe Promise and Effect RPC client with HTTP, batch, WebSocket, and local links for effect-trpc",
+  "homepage": "https://effect-trpc-docs.vercel.app",
+  "bugs": {
+    "url": "https://github.com/rpc-effect/rpc-effect/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rpc-effect/rpc-effect.git",
+    "directory": "packages/client"
+  },
   "files": [
     "dist"
   ],
@@ -15,6 +25,9 @@
       "default": "./dist/index.mjs"
     }
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "vp pack",
     "test": "vp test"
@@ -25,5 +38,8 @@
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.18.0"
   }
 }

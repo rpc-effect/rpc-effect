@@ -1,6 +1,16 @@
 {
   "name": "@rpc-effect/start",
   "version": "0.0.0",
+  "description": "TanStack Start server route handler, isomorphic client, and loader helpers for effect-trpc",
+  "homepage": "https://effect-trpc-docs.vercel.app",
+  "bugs": {
+    "url": "https://github.com/rpc-effect/rpc-effect/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rpc-effect/rpc-effect.git",
+    "directory": "packages/start"
+  },
   "files": [
     "dist"
   ],
@@ -14,6 +24,9 @@
       "import": "./dist/index.mjs",
       "default": "./dist/index.mjs"
     }
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "vp pack",
@@ -41,5 +54,8 @@
     "@tanstack/react-router": ">=1.150.0",
     "@tanstack/react-start": ">=1.150.0",
     "react": ">=18.2.0"
+  },
+  "engines": {
+    "node": ">=22.18.0"
   }
 }
