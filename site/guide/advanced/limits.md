@@ -35,7 +35,7 @@ What effect-trpc does not do (yet), and what to do instead.
 
 The adapters are unit-tested with Web `Request`s, jsdom, React Testing Library and a real TanStack
 router, and each one also runs inside a real app, driven by Playwright against the production build
-(see [`examples/`](https://github.com/rpc-effect/effect-rpc-experiment/tree/main/examples)):
+(see [`examples/`](https://github.com/rpc-effect/rpc-effect/tree/main/examples)):
 
 - **Next.js**: `next start`, Chromium.
 - **TanStack Start**: the built output served by `vp preview` (the Vite preview server), Chromium.
