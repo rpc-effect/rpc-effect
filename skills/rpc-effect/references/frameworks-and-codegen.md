@@ -13,7 +13,7 @@ Disclosed reference for [`SKILL.md`](../SKILL.md). Consult the relevant section 
 ## TanStack Start (`@rpc-effect/start`)
 
 - **Server route:** `createStartHandler(router, { handlers, path: defaultStartPath })` handles RPC POSTs at `/api/rpc`.
-- **Isomorphic client:** `createIsomorphicClient(router, { handlers, url })` runs `localLink` on the server and `httpLink` / `httpBatchLink` in the browser.
+- **Isomorphic client:** `createIsomorphicClient(router, { server: { handlers }, client: { url } })` runs `localLink` on the server and `httpLink` / `httpBatchLink` in the browser.
 - **Router hydration:** Use `createStartHelpers` + `createStartHydration` to dehydrate/hydrate Query data through Effect Schema codecs. Avoid running `@rpc-effect/*` data through `@tanstack/react-router-ssr-query` at the same time (double serialization).
 - **Gotcha (loader errors):** Throwing a typed error from a Start loader loses its class instance; call `prefetchQuery` in the loader and narrow `query.error._tag` in the component.
 

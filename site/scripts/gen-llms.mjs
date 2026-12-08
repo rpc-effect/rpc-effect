@@ -17,7 +17,13 @@ const apiDir = join(siteDir, 'api');
 const snippetsDir = join(siteDir, 'snippets');
 const sidebarFile = join(siteDir, '.vitepress', 'sidebar.ts');
 
-const SITE_URL = (process.env['DOCS_URL'] ?? 'https://rpc-effect.vercel.app').replace(/\/+$/, '');
+// Absolute docs root: `DOCS_URL` (origin, optionally with a path) plus the VitePress `DOCS_BASE`
+// when the URL does not already end with it.
+const SITE_URL = (() => {
+  const url = (process.env['DOCS_URL'] ?? 'https://rpc-effect.vercel.app').replace(/\/+$/, '');
+  const base = (process.env['DOCS_BASE'] ?? '/').replace(/^\/+|\/+$/g, '');
+  return base === '' || url.endsWith(`/${base}`) ? url : `${url}/${base}`;
+})();
 const GITHUB_BLOB_BASE = 'https://github.com/rpc-effect/rpc-effect/blob/main';
 const SKIP_PACKAGES = new Set(['e2e']);
 const MARKER = '.gen-llms';

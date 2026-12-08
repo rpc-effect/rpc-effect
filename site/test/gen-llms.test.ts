@@ -22,7 +22,17 @@ const expectedPackages = [
   'test-utils',
 ] as const;
 
-const siteUrl = (process.env['DOCS_URL'] ?? 'https://rpc-effect.vercel.app').replace(/\/+$/, '');
+const siteUrl = 'https://rpc-effect.vercel.app';
+
+/** Runs the generator with only the given docs-location variables set. */
+const runLlmsGen = (outDir: string, docsEnv: Record<string, string> = {}) => {
+  const { DOCS_URL: _url, DOCS_BASE: _base, ...env } = process.env;
+  execFileSync(process.execPath, [llmsGen, '--out', outDir], {
+    cwd: repo,
+    stdio: 'pipe',
+    env: { ...env, ...docsEnv },
+  });
+};
 
 let out = '';
 
@@ -32,7 +42,7 @@ beforeAll(() => {
     execFileSync(process.execPath, [apiGen], { cwd: repo, stdio: 'pipe' });
   }
   out = mkdtempSync(join(tmpdir(), 'effect-trpc-llms-'));
-  execFileSync(process.execPath, [llmsGen, '--out', out], { cwd: repo, stdio: 'pipe' });
+  runLlmsGen(out);
 });
 
 afterAll(() => {
@@ -82,14 +92,14 @@ describe('gen-llms', () => {
     expect(full).not.toMatch(/\]\(\.\.?\//);
   });
 
-  it('preserves a subpath prefix in DOCS_URL for root-relative links', () => {
+  it.each([
+    ['DOCS_URL with a path', { DOCS_URL: 'https://example.com/docs/' }],
+    ['DOCS_BASE', { DOCS_URL: 'https://example.com', DOCS_BASE: '/docs/' }],
+    ['both', { DOCS_URL: 'https://example.com/docs', DOCS_BASE: '/docs/' }],
+  ])('resolves links under a docs subpath set by %s', (_name, docsEnv) => {
     const prefixed = mkdtempSync(join(tmpdir(), 'effect-trpc-llms-prefix-'));
     try {
-      execFileSync(process.execPath, [llmsGen, '--out', prefixed], {
-        cwd: repo,
-        stdio: 'pipe',
-        env: { ...process.env, DOCS_URL: 'https://example.com/docs/' },
-      });
+      runLlmsGen(prefixed, docsEnv);
       const full = readFileSync(join(prefixed, 'llms-full.txt'), 'utf8');
       expect(full).toContain('[`httpLink`](https://example.com/docs/api/client#httplink)');
       expect(full).toContain('[install the packages](https://example.com/docs/guide/installation)');
