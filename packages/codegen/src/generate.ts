@@ -376,6 +376,8 @@ class References {
   /** Copied declarations (local name -> source position and text; `''` while being copied). */
   private readonly copied = new Map<string, { readonly pos: number; readonly text: string }>();
   private counter = 0;
+  /** Names handed out by `name` (imports and hoisted schemas): copied bindings avoid them. */
+  private readonly generated = new Set<string>();
   private readonly ctx: Ctx;
   private readonly routerFile: SourceFile;
   private readonly side: 'server' | 'client';
@@ -390,9 +392,14 @@ class References {
     this.ext = extensionStyle(routerFile);
   }
 
-  /** A fresh name (`__i0`, `__r1`, ...). */
+  /** A fresh name (`__i0`, `__r1`, ...), never one a copied binding already has. */
   name(prefix: string): string {
-    return `${prefix}${this.counter++}`;
+    const taken = new Set(this.bindings.values());
+    let name: string;
+    do name = `${prefix}${this.counter++}`;
+    while (taken.has(name));
+    this.generated.add(name);
+    return name;
   }
 
   /** A reference to a declared symbol (a schema class, or a named type) from the generated module. */
@@ -444,7 +451,7 @@ class References {
     ): string => {
       let name = this.bindings.get(key);
       if (name === undefined) {
-        const taken = new Set(this.bindings.values());
+        const taken = new Set([...this.bindings.values(), ...this.generated]);
         name = identifier.text;
         for (let n = 2; taken.has(name); n++) name = `${identifier.text}_${n}`;
         this.bindings.set(key, name);
