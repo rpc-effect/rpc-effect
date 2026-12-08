@@ -1,0 +1,42 @@
+name: Changeset Status
+
+on:
+  pull_request_target:
+
+permissions: {}
+
+concurrency:
+  group: changeset-status-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-status:
+    name: Check changeset status
+    # Skip the automated release PR as it consumes changesets.
+    if: ${{ !startsWith(github.head_ref, 'changeset-release/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      comment-body: ${{ steps.pr-status.outputs.comment-body }}
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Generate PR status
+        id: pr-status
+        uses: changesets/action/pr-status@v2
+
+  pr-comment:
+    name: Comment changeset status on PR
+    needs: pr-status
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Comment on PR
+        uses: changesets/action/pr-comment@v2
+        with:
+          body: ${{ needs.pr-status.outputs.comment-body }}

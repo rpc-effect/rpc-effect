@@ -13,9 +13,14 @@
     "examples:test": "pnpm -C examples/next example:test && pnpm -C examples/start example:test && pnpm -C examples/electron example:test",
     "docs:check": "node scripts/verify-jsdoc.mjs",
     "docs:dev": "pnpm -C site docs:dev",
-    "docs:build": "pnpm -C site docs:build"
+    "docs:build": "pnpm -C site docs:build",
+    "changeset": "changeset",
+    "version-packages": "changeset version && vp fmt",
+    "release": "vp run -r build && changeset publish"
   },
   "devDependencies": {
+    "@changesets/changelog-github": "catalog:",
+    "@changesets/cli": "catalog:",
     "@effect/language-service": "catalog:",
     "@effect/tsgo": "catalog:",
     "@types/node": "catalog:",

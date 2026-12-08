@@ -1,6 +1,16 @@
 {
   "name": "@rpc-effect/core",
   "version": "0.0.0",
+  "description": "Router and procedure definitions, typed client error model, HttpContext, and Schema JSON codecs for effect-trpc",
+  "homepage": "https://effect-trpc-docs.vercel.app",
+  "bugs": {
+    "url": "https://github.com/rpc-effect/rpc-effect/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rpc-effect/rpc-effect.git",
+    "directory": "packages/core"
+  },
   "files": [
     "dist"
   ],
@@ -15,6 +25,9 @@
       "default": "./dist/index.mjs"
     }
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "vp pack",
     "test": "vp test"
@@ -22,5 +35,8 @@
   "dependencies": {
     "effect": "catalog:"
   },
-  "devDependencies": {}
+  "devDependencies": {},
+  "engines": {
+    "node": ">=22.18.0"
+  }
 }
