@@ -82,4 +82,16 @@ describe('shorthand schema value bindings', () => {
       await web.dispose();
     }
   });
+
+  it('keeps a renamed `__proto__` shorthand an own property (a computed key)', () => {
+    const proto = generate({
+      project: path.join(dir, 'tsconfig.json'),
+      routers: [path.join(dir, 'proto.ts')],
+      write: false,
+    });
+    expect(proto.errors).toEqual([]);
+    const client = proto.files.find((file) => file.path.endsWith('proto.client.gen.ts'));
+    expect(client?.content).toContain('payload: { __proto__ }');
+    expect(client?.content).toContain("payload: { ['__proto__']: __proto___2 }");
+  });
 });

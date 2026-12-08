@@ -453,7 +453,10 @@ class References {
         renames.push([
           identifier.getStart(sf),
           identifier.end,
-          shorthand ? `${identifier.text}: ${name}` : name,
+          // `{ __proto__: x }` would set the prototype, not an own `__proto__` property.
+          shorthand
+            ? `${identifier.text === '__proto__' ? "['__proto__']" : identifier.text}: ${name}`
+            : name,
         ]);
       }
       return name;
