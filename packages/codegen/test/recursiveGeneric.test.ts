@@ -30,12 +30,12 @@ describe('recursive generic types', () => {
     expect(out.errors).toEqual([]);
     for (const file of ['router.gen.ts', 'router.client.gen.ts']) {
       const text = readFileSync(path.join(dir, file), 'utf8');
-      expect(text).toContain("import type { Tree as __i1, Label as __i4 } from './models.js';");
+      expect(text).toContain("import type { Tree as __i1, Label as __i3 } from './models.js';");
       expect(text).toContain(
         'const __r0: __Schema.Codec<__i1<string>, unknown> = __Schema.Struct({ value: __Schema.String, children: __Schema.mutable(__Schema.Array(__Schema.suspend((): __Schema.Codec<__i1<string>, unknown> => __r0))) });',
       );
       expect(text).toContain(
-        'const __r2: __Schema.Codec<__i1<__i4>, unknown> = __Schema.Struct({ value: __Schema.Struct({ text: __Schema.String }), children: __Schema.mutable(__Schema.Array(__Schema.suspend((): __Schema.Codec<__i1<__i4>, unknown> => __r2))) });',
+        'const __r2: __Schema.Codec<__i1<__i3>, unknown> = __Schema.Struct({ value: __Schema.Struct({ text: __Schema.String }), children: __Schema.mutable(__Schema.Array(__Schema.suspend((): __Schema.Codec<__i1<__i3>, unknown> => __r2))) });',
       );
     }
   });
