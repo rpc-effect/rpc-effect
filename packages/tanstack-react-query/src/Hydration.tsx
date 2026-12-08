@@ -176,7 +176,8 @@ interface EncodedPageParamBox {
   readonly absent?: true;
 }
 
-const ABSENT: EncodedPageParamBox = { absent: true };
+/** A fresh marker per page param: dehydrated state is handed to user code, which may mutate it. */
+const absentParam = (): EncodedPageParamBox => ({ absent: true });
 
 type EncodedPageParam = null | EncodedPageParamBox;
 
@@ -213,7 +214,7 @@ const pageParamCodecOf = (rpc: ProcedureInfo['rpc']): PageParamCodec => {
       },
     };
   } else {
-    // The field as the payload declares it: an absent param never reaches the schema (`ABSENT`),
+    // The field as the payload declares it: an absent param never reaches the schema (its own marker),
     // so `{}` always means a cursor the schema encodes as a missing key (`OptionFromOptionalKey`).
     const box = Schema.Struct({ cursor: cursorField });
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- erased to the untyped JSON codec of `{ cursor: ... }`
@@ -227,7 +228,7 @@ const pageParamCodecOf = (rpc: ProcedureInfo['rpc']): PageParamCodec => {
     const decodeCursor = Schema.decodeUnknownSync(codec);
     cached = {
       encode: (param) => {
-        if (param === undefined) return ABSENT;
+        if (param === undefined) return absentParam();
         if (param === null) {
           try {
             return encodeCursor({ cursor: null });
