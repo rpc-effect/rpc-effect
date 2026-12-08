@@ -473,4 +473,40 @@ describe('useSubscription', () => {
     expect(utils.container.textContent).toBe('status:idle data:NO_DATA');
     expect(ctx.listenerCount()).toBe(0);
   });
+
+  test('a reset from a layout effect after disabling does not start a subscription', async () => {
+    await using ctx = await testReactResource();
+    // Connection states reported by subscriptions the hook starts (`connecting` = a new call).
+    const states: Array<string> = [];
+
+    function MyComponent({ enabled }: { readonly enabled: boolean }) {
+      const rpc = ctx.useRpc();
+      const result = useSubscription(
+        rpc.events.subscriptionOptions(
+          { offset: 1 },
+          { enabled, onConnectionStateChange: (state) => states.push(state.state) },
+        ),
+      );
+      const { reset } = result;
+      // Runs before the hook's passive effects: `reset` must already see `enabled: false`.
+      React.useLayoutEffect(() => {
+        if (!enabled) reset();
+      }, [enabled, reset]);
+      return <pre>{`status:${result.status}`}</pre>;
+    }
+
+    const utils = ctx.renderApp(<MyComponent enabled={true} />);
+    await waitFor(() => {
+      expect(utils.container.textContent).toBe('status:pending');
+      expect(ctx.listenerCount()).toBe(1);
+    });
+
+    states.length = 0;
+    ctx.rerenderApp(utils, <MyComponent enabled={false} />);
+    await waitFor(() => {
+      expect(utils.container.textContent).toBe('status:idle');
+      expect(ctx.listenerCount()).toBe(0);
+    });
+    expect(states).not.toContain('connecting');
+  });
 });
