@@ -98,10 +98,16 @@ build.
 | tuples with `B?` / `...B[]` elements          | `Schema.optional(B)` elements, `Schema.TupleWithRest`                 |
 | `Map<K, V>` / `Set<T>` (and readonly)         | `Schema.ReadonlyMap`, `Schema.ReadonlySet`                            |
 | `Record<string, T>` (index signature)         | `Schema.Record(Schema.String, T)`                                     |
-| plain object types, interfaces                | `Schema.Struct` (optional properties: `Schema.optional`)              |
+| plain object types, interfaces                | `Schema.Struct` (optional properties: see below the table)            |
 | recursive named types (`interface Tree`)      | a hoisted `Schema.suspend` declaration                                |
 | `Schema.Class` / `Schema.TaggedError` classes | imported from their module (`instanceof` works on the client)         |
 | failure members that are Schema classes       | the error schema; other failures are defects                          |
+
+Optional properties follow the checker's view of `undefined`. Under `exactOptionalPropertyTypes`,
+`x?: T` becomes `Schema.optionalKey(T)` (the key may be missing; a present `undefined` is
+rejected), `x?: T | undefined` becomes `Schema.optional(T)`, and `x?: undefined` becomes
+`Schema.optionalKey(Schema.Undefined)`. Without that flag, `x?: T` already allows `undefined` and
+becomes `Schema.optional(T)`.
 
 A plain class, a function, `any` / `unknown` or an unresolved type parameter has no schema: the
 generator reports it with its location and writes nothing for that module. Add `.output(schema)`
@@ -170,6 +176,8 @@ Do not use it for routers whose procedures all have `.output(...)` (nothing to i
 - Schema classes from other packages are imported by package name (the router's own import,
   else the checker's package path: workspace symlinks, `exports` subpaths, barrels, `paths`),
   never by a relative path into another package or `node_modules`.
+- Optional properties keep exact semantics: under `exactOptionalPropertyTypes`, `x?: T` is
+  `Schema.optionalKey` (no present `undefined`) and only `x?: T | undefined` is `Schema.optional`.
 - Output is deterministic: a second run with no source change reports every file unchanged.
 
 **Common mistakes**
