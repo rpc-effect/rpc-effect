@@ -151,6 +151,30 @@ type MarkedQuery = DehydratedState['queries'][number] & {
   readonly [markerKey]?: EncodedMarker;
 };
 
+const isSchemaEncoded = (query: DehydratedState['queries'][number]): boolean => markerKey in query;
+
+/** @internal The schema-encoded query subset of a partitioned hydration handoff. */
+export type EncodedHydrationQueries = Pick<DehydratedState, 'queries'>;
+
+/** @internal Partitioned dehydrated state returned by {@link HydrationHandoff.dehydrate}. */
+export interface HydrationHandoffState {
+  readonly encodedQueries: EncodedHydrationQueries;
+  readonly otherState: DehydratedState;
+}
+
+/** @internal Cross-package hydration handoff owning marker classification, partitioning, and reassembly. */
+export interface HydrationHandoff {
+  readonly dehydrate: (
+    queryClient: QueryClient,
+    options?: RpcDehydrateOptions,
+  ) => HydrationHandoffState;
+  readonly hydrate: (
+    queryClient: QueryClient,
+    state: HydrationHandoffState,
+    options?: RpcHydrateOptions,
+  ) => void;
+}
+
 const infrastructureCodec = Schema.toCodecJson(
   Schema.Union([RpcDefect, RpcTransportError, RpcInterrupted]),
 );
@@ -783,5 +807,42 @@ export const createHydrationHelpers = (
     hydrate: (queryClient, state, hydrateOptions) =>
       hydrate(router, queryClient, state, { ...bound, ...hydrateOptions }),
     HydrationBoundary: makeHydrationBoundary(ownerOf(router, keyPrefix)),
+  };
+};
+
+/** @internal Creates a router-bound hydration handoff that partitions schema-encoded queries from unrelated cache state and reassembles them for hydration. */
+export const createHydrationHandoff = (
+  input: Router.Input,
+  options: HydrationHelpersOptions = {},
+): HydrationHandoff => {
+  const helpers = createHydrationHelpers(input, options);
+  return {
+    dehydrate: (queryClient, dehydrateOptions) => {
+      const { queries, mutations } = helpers.dehydrate(queryClient, dehydrateOptions);
+      const encodedQueries: Array<DehydratedState['queries'][number]> = [];
+      const otherQueries: Array<DehydratedState['queries'][number]> = [];
+      for (const query of queries) {
+        if (isSchemaEncoded(query)) {
+          encodedQueries.push(query);
+        } else {
+          otherQueries.push(query);
+        }
+      }
+      return {
+        encodedQueries: { queries: encodedQueries },
+        otherState: { queries: otherQueries, mutations },
+      };
+    },
+    hydrate: (queryClient, state, hydrateOptions) => {
+      const { encodedQueries, otherState } = state;
+      helpers.hydrate(
+        queryClient,
+        {
+          ...otherState,
+          queries: [...otherState.queries, ...encodedQueries.queries],
+        },
+        hydrateOptions,
+      );
+    },
   };
 };

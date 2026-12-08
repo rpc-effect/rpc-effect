@@ -14,6 +14,7 @@
 import type { Client } from '@rpc-effect/client';
 import { Router } from '@rpc-effect/core';
 import {
+  createHydrationHandoff,
   createHydrationHelpers,
   createRpcContext,
   createRpcOptionsProxy,
@@ -21,6 +22,7 @@ import {
 import type {
   CreateRpcContextResult,
   DefaultFeatureFlags,
+  EncodedHydrationQueries,
   FeatureFlags,
   HydrationHelpersOptions,
   KeyPrefixOptions,
@@ -160,33 +162,27 @@ export const createStartHydration = (
   options?: HydrationHelpersOptions,
 ): StartHydration => {
   const { dehydrate, hydrate } = createHydrationHelpers(router, options);
+  const handoff = createHydrationHandoff(router, options);
   return {
     dehydrate,
     hydrate,
     routerOptions: (queryClient) => ({
       dehydrate: () => {
-        const { queries, mutations } = dehydrate(queryClient);
+        const { encodedQueries, otherState } = handoff.dehydrate(queryClient);
         return {
-          queryState: JSON.stringify({ queries: queries.filter(isSchemaEncoded) }),
-          otherState: { queries: queries.filter((query) => !isSchemaEncoded(query)), mutations },
+          queryState: JSON.stringify(encodedQueries),
+          otherState,
         };
       },
       hydrate: ({ queryState, otherState }) => {
         const other: DehydratedState = otherState;
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `queryState` is the JSON.stringify of the Schema-encoded queries of this router's own `dehydrate` output (see `dehydrate` above)
-        const encoded = JSON.parse(queryState) as Pick<DehydratedState, 'queries'>;
-        hydrate(queryClient, { ...other, queries: [...other.queries, ...encoded.queries] });
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `queryState` is the JSON.stringify of `handoff.dehydrate(queryClient).encodedQueries`
+        const encodedQueries = JSON.parse(queryState) as EncodedHydrationQueries;
+        handoff.hydrate(queryClient, { encodedQueries, otherState: other });
       },
     }),
   };
 };
-
-/**
- * Whether `dehydrate` of `@rpc-effect/tanstack-react-query` encoded the query with its procedure's
- * schemas: it marks such queries with an `effectTrpc` field, which its `hydrate` decodes.
- */
-const isSchemaEncoded = (query: DehydratedState['queries'][number]): boolean =>
-  'effectTrpc' in query;
 
 /**
  * Options of {@link createStartHelpers}: the `client` (required) and, with the
