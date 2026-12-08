@@ -1,14 +1,20 @@
 // Mirrors the golden-path workflow in packages/codegen/README.md so documentation stays accurate.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createClient, httpLink, RpcDefect } from '@rpc-effect/client';
+import { Router } from '@rpc-effect/core';
+import type { RouterService } from '@rpc-effect/core';
+import { Handlers, toWebHandler } from '@rpc-effect/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { createGenerator, generate, runCommand } from '../src/index.js';
+import type { GenerateResult } from '../src/index.js';
 import { typeCheck } from './helpers.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 let dir = '';
+let generated: GenerateResult;
 
 beforeAll(() => {
   const root = path.join(here, '.tmp');
@@ -78,6 +84,11 @@ export class AppRouter extends Context.Service<AppRouter>()('AppRouter', {
 }) {}
 `,
   );
+
+  generated = generate({
+    project: path.join(dir, 'tsconfig.json'),
+    routers: [path.join(dir, 'router.ts')],
+  });
 });
 
 afterAll(() => {
@@ -86,13 +97,7 @@ afterAll(() => {
 
 describe('README workflow', () => {
   it('generates server overlay and handler-free client contract that type-check cleanly', () => {
-    const routerFile = path.join(dir, 'router.ts');
-    const result = generate({
-      project: path.join(dir, 'tsconfig.json'),
-      routers: [routerFile],
-    });
-
-    expect(result.files.map((f) => path.basename(f.path)).toSorted()).toEqual([
+    expect(generated.files.map((f) => path.basename(f.path)).toSorted()).toEqual([
       'router.client.gen.ts',
       'router.gen.ts',
     ]);
@@ -105,6 +110,69 @@ describe('README workflow', () => {
     // Non-schema Data.TaggedError is excluded from the wire contract.
     expect(clientGen).not.toContain('DbError');
     expect(typeCheck(dir)).toBe('');
+  });
+
+  it('serves the generated server overlay and calls it through the generated client contract', async () => {
+    const models: unknown = await import(pathToFileURL(path.join(dir, 'models.ts')).href);
+    const serverMod: unknown = await import(pathToFileURL(path.join(dir, 'router.gen.ts')).href);
+    const clientMod: unknown = await import(
+      pathToFileURL(path.join(dir, 'router.client.gen.ts')).href
+    );
+
+    const PostCtor: unknown =
+      typeof models === 'object' && models !== null ? Reflect.get(models, 'Post') : undefined;
+    const PostNotFoundCtor: unknown =
+      typeof models === 'object' && models !== null
+        ? Reflect.get(models, 'PostNotFound')
+        : undefined;
+    const ServerRouter: unknown =
+      typeof serverMod === 'object' && serverMod !== null
+        ? Reflect.get(serverMod, 'AppRouter')
+        : undefined;
+    const ClientRouter: unknown =
+      typeof clientMod === 'object' && clientMod !== null
+        ? Reflect.get(clientMod, 'AppRouter')
+        : undefined;
+
+    if (
+      typeof PostCtor !== 'function' ||
+      typeof PostNotFoundCtor !== 'function' ||
+      !Router.isService(ServerRouter) ||
+      !Router.isRouter(ClientRouter)
+    ) {
+      throw new Error('generated README modules did not expose expected exports');
+    }
+
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `router.gen.ts` exports a pure router service with no make error or services
+    const pureServer = ServerRouter as RouterService.Pure;
+    const web = await toWebHandler(pureServer, {
+      handlers: Handlers.fromService(pureServer),
+    });
+    const client = createClient(ClientRouter, {
+      link: httpLink({
+        url: 'http://localhost:3000/rpc',
+        fetch: (input, init) => web.handler(new Request(input, init)),
+      }),
+    });
+    const byId: unknown = Reflect.get(client, 'byId');
+    if (typeof byId !== 'function') throw new Error('expected client.byId procedure');
+
+    try {
+      const post: unknown = await Promise.resolve(byId({ id: 1 }));
+      expect(post).toBeInstanceOf(PostCtor);
+      expect(
+        typeof post === 'object' && post !== null ? Reflect.get(post, 'title') : undefined,
+      ).toBe('Hello');
+
+      const notFound: unknown = await Promise.resolve(byId({ id: 99 })).catch((e: unknown) => e);
+      expect(notFound).toBeInstanceOf(PostNotFoundCtor);
+
+      const defect: unknown = await Promise.resolve(byId({ id: 0 })).catch((e: unknown) => e);
+      expect(defect).toBeInstanceOf(RpcDefect);
+    } finally {
+      await client.dispose();
+      await web.dispose();
+    }
   });
 
   it('supports --check via runCommand and createGenerator incremental reruns', () => {

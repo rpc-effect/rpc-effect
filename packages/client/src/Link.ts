@@ -11,7 +11,7 @@
  * @since 0.1.0
  */
 import { ProcedureKind } from '@rpc-effect/core';
-import { Context, Effect, Layer, Scope, Stream } from 'effect';
+import { Context, Effect, Exit, Layer, Scope, Stream } from 'effect';
 import {
   FetchHttpClient,
   Headers,
@@ -661,6 +661,24 @@ export interface SplitLinkOptions<TrueHandlers = unknown, FalseHandlers = unknow
   readonly false: Link<FalseHandlers>;
 }
 
+const cacheBranch = <Rpcs extends Rpc.Any, H>(
+  link: Link<H>,
+  group: RpcGroup.RpcGroup<Rpcs>,
+  scope: Scope.Scope,
+  context: Context.Context<Rpc.MiddlewareClient<Rpcs>>,
+) =>
+  Effect.cached(
+    Effect.gen(function* () {
+      const childScope = yield* Scope.fork(scope);
+      return yield* Effect.suspend(() => link.makeClient(group)).pipe(
+        Effect.provideContext(Context.add(context, Scope.Scope, childScope)),
+        Effect.onExit((exit) =>
+          Exit.isSuccess(exit) ? Effect.void : Scope.close(childScope, exit),
+        ),
+      );
+    }),
+  );
+
 /**
  * Routes each call to one of two links based on a per-call predicate (tRPC's `splitLink`).
  *
@@ -723,12 +741,8 @@ export const splitLink = <TrueHandlers = unknown, FalseHandlers = unknown>(
     Effect.gen(function* () {
       const scope = yield* Effect.scope;
       const context = yield* Effect.context<Rpc.MiddlewareClient<Rpcs>>();
-      const getTrue = yield* Effect.cached(
-        options.true.makeClient(group).pipe(Effect.provideContext(context), Scope.provide(scope)),
-      );
-      const getFalse = yield* Effect.cached(
-        options.false.makeClient(group).pipe(Effect.provideContext(context), Scope.provide(scope)),
-      );
+      const getTrue = yield* cacheBranch(options.true, group, scope, context);
+      const getFalse = yield* cacheBranch(options.false, group, scope, context);
 
       const select = (
         op: SplitLinkOperation,

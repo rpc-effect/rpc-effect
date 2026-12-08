@@ -22,6 +22,8 @@ const expectedPackages = [
   'test-utils',
 ] as const;
 
+const siteUrl = (process.env['DOCS_URL'] ?? 'https://rpc-effect.vercel.app').replace(/\/+$/, '');
+
 let out = '';
 
 beforeAll(() => {
@@ -66,23 +68,49 @@ describe('gen-llms', () => {
     expect(index).toContain('/guide/advanced/limits');
   });
 
-  it('writes llms-full.txt with VitePress snippet directives fully inlined', () => {
+  it('writes llms-full.txt with VitePress snippet directives inlined and relative links resolved', () => {
     const full = readFileSync(join(out, 'llms-full.txt'), 'utf8');
     expect(full).toContain('<!-- /guide/client/links -->');
     expect(full).toContain('splitLink');
     expect(full).toContain('<!-- /api/client -->');
     // Every `<<< @/snippets/...` include must be expanded into real code.
     expect(full).not.toMatch(/^<<< @\/snippets\//m);
+    // Relative guide links resolve against their original page URL, not root.
+    expect(full).toContain(`[install the packages](${siteUrl}/guide/installation)`);
+    expect(full).toContain(`[subscriptions in React](${siteUrl}/guide/react-query/subscriptions)`);
+    expect(full).toContain(`[\`httpLink\`](${siteUrl}/api/client#httplink)`);
+    expect(full).not.toMatch(/\]\(\.\.?\//);
   });
 
-  it('writes one self-contained bundle per publishable package', () => {
+  it('preserves a subpath prefix in DOCS_URL for root-relative links', () => {
+    const prefixed = mkdtempSync(join(tmpdir(), 'effect-trpc-llms-prefix-'));
+    try {
+      execFileSync(process.execPath, [llmsGen, '--out', prefixed], {
+        cwd: repo,
+        stdio: 'pipe',
+        env: { ...process.env, DOCS_URL: 'https://example.com/docs/' },
+      });
+      const full = readFileSync(join(prefixed, 'llms-full.txt'), 'utf8');
+      expect(full).toContain('[`httpLink`](https://example.com/docs/api/client#httplink)');
+      expect(full).toContain('[install the packages](https://example.com/docs/guide/installation)');
+    } finally {
+      rmSync(prefixed, { recursive: true, force: true });
+    }
+  });
+
+  it('writes one self-contained bundle per publishable package with resolved links', () => {
     for (const pkg of expectedPackages) {
       const file = join(out, 'llms', `${pkg}.txt`);
       expect(existsSync(file)).toBe(true);
       const body = readFileSync(file, 'utf8');
       expect(body).toContain(`# @rpc-effect/${pkg}`);
       expect(body).toContain(`# API Reference: @rpc-effect/${pkg}`);
+      expect(body).not.toMatch(/\]\(\.\.?\//);
       expect(body.length).toBeGreaterThan(2_000);
     }
+    const clientBundle = readFileSync(join(out, 'llms', 'client.txt'), 'utf8');
+    expect(clientBundle).toContain(
+      '[`@rpc-effect/core`](https://github.com/rpc-effect/rpc-effect/blob/main/packages/core)',
+    );
   });
 });

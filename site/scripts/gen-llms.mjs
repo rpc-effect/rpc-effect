@@ -17,7 +17,8 @@ const apiDir = join(siteDir, 'api');
 const snippetsDir = join(siteDir, 'snippets');
 const sidebarFile = join(siteDir, '.vitepress', 'sidebar.ts');
 
-const SITE_URL = process.env['DOCS_URL'] ?? 'https://rpc-effect.vercel.app';
+const SITE_URL = (process.env['DOCS_URL'] ?? 'https://rpc-effect.vercel.app').replace(/\/+$/, '');
+const GITHUB_BLOB_BASE = 'https://github.com/rpc-effect/rpc-effect/blob/main';
 const SKIP_PACKAGES = new Set(['e2e']);
 const MARKER = '.gen-llms';
 
@@ -96,8 +97,44 @@ function extractRegion(content, region) {
     .trim();
 }
 
-/** Resolves VitePress `<<< @/snippets/...` includes and cleans VitePress container syntax. */
-function expandMarkdown(markdown) {
+/**
+ * Resolves relative markdown links against `baseUrl` outside fenced code blocks so concatenated
+ * bundles keep valid links regardless of where they are hosted.
+ */
+function rewriteLinks(markdown, baseUrl, options = {}) {
+  const stripMd = options.stripMd === true;
+  const siteRoot = options.siteRoot;
+  const pageWithoutHash = baseUrl.replace(/#.*$/, '');
+  const lines = markdown.split('\n');
+  let fence = null;
+  const out = lines.map((line) => {
+    const trimmed = line.trimStart();
+    const fenceMatch = /^(`{3,}|~{3,})/.exec(trimmed);
+    if (fenceMatch) {
+      const marker = fenceMatch[1][0];
+      if (fence === null) fence = marker;
+      else if (fence === marker) fence = null;
+      return line;
+    }
+    if (fence !== null) return line;
+    return line.replace(/(\[[^\]]*\]\()([^)\s]+)([^)]*\))/g, (match, prefix, target, suffix) => {
+      if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(target)) return match;
+      if (target.startsWith('#')) return `${prefix}${pageWithoutHash}${target}${suffix}`;
+      const resolved =
+        target.startsWith('/') && siteRoot !== undefined
+          ? new URL(`${siteRoot}${target}`)
+          : new URL(target, baseUrl);
+      if (stripMd && resolved.pathname.endsWith('.md')) {
+        resolved.pathname = resolved.pathname.slice(0, -3);
+      }
+      return `${prefix}${resolved.href}${suffix}`;
+    });
+  });
+  return out.join('\n');
+}
+
+/** Resolves VitePress `<<< @/snippets/...` includes, cleans containers and resolves links. */
+function expandMarkdown(markdown, pageUrl) {
   const expanded = markdown.replace(
     /^<<<\s+@\/snippets\/([^\s#{[]+)(?:#([A-Za-z0-9_-]+))?(?:\{[^}]*\})?(?:\s+\[(.+)\])?\s*$/gm,
     (_full, relPath, region, title) => {
@@ -113,7 +150,7 @@ function expandMarkdown(markdown) {
     },
   );
   // Strip VitePress frontmatter and code-group fences while keeping inner content readable.
-  return expanded
+  const cleaned = expanded
     .replace(/^---\n[\s\S]*?\n---\n*/, '')
     .replace(/^:::\s*code-group\s*$/gm, '')
     .replace(/^:::\s*(tip|info|warning|danger|details)(?:\s+(.*))?$/gm, (_m, kind, heading) =>
@@ -122,6 +159,7 @@ function expandMarkdown(markdown) {
     .replace(/^:::\s*$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+  return rewriteLinks(cleaned, pageUrl, { stripMd: true, siteRoot: SITE_URL });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -140,27 +178,24 @@ function collectPackages() {
     if (!existsSync(join(pkgDir, 'src')) || !existsSync(manifestPath)) continue;
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
     const readmePath = join(pkgDir, 'README.md');
-    const readme = existsSync(readmePath) ? readFileSync(readmePath, 'utf8').trim() : '';
+    const rawReadme = existsSync(readmePath) ? readFileSync(readmePath, 'utf8').trim() : '';
+    const readme = rewriteLinks(rawReadme, `${GITHUB_BLOB_BASE}/packages/${name}/README.md`);
     const pages = apiFiles.filter((f) => f === `${name}.md` || f.startsWith(`${name}-`));
-    // First non-heading paragraph of README as concise description fallback.
-    const firstPara =
-      manifest.description ??
-      readme
-        .split(/\n\s*\n/)
-        .find((block) => block.trim() !== '' && !block.trim().startsWith('#'))
-        ?.replace(/\s+/g, ' ')
-        .trim() ??
-      '';
     pkgs.push({
       dirName: name,
       npmName: manifest.name,
-      description: firstPara,
       readme,
-      apiPages: pages.map((file) => ({
-        slug: file.replace(/\.md$/, ''),
-        file,
-        content: readFileSync(join(apiDir, file), 'utf8').trim(),
-      })),
+      apiPages: pages.map((file) => {
+        const slug = file.replace(/\.md$/, '');
+        return {
+          slug,
+          content: rewriteLinks(
+            readFileSync(join(apiDir, file), 'utf8').trim(),
+            `${SITE_URL}/api/${slug}`,
+            { siteRoot: SITE_URL },
+          ),
+        };
+      }),
     });
   }
   return pkgs;
@@ -236,7 +271,7 @@ function buildLlmsFull(groups, packages) {
       if (!existsSync(mdPath)) {
         throw new Error(`gen-llms: guide page missing: ${rel}`);
       }
-      const body = expandMarkdown(readFileSync(mdPath, 'utf8'));
+      const body = expandMarkdown(readFileSync(mdPath, 'utf8'), `${SITE_URL}${item.link}`);
       parts.push('', `<!-- ${item.link} -->`, '', body, '', '---');
     }
   }

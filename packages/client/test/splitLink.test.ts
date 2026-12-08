@@ -308,4 +308,82 @@ describe('splitLink', () => {
       await client.dispose();
     }
   });
+
+  it('does not invoke an unused custom branch makeClient callback', async () => {
+    let called = false;
+    const throwingBranch = Link.make(() => {
+      called = true;
+      throw new Error('unused branch should never be initialized');
+    });
+    const client = createClient(taggedRouter, {
+      link: splitLink({
+        condition: () => true,
+        true: localLink({ handlers: makeTaggedHandlers('A') }),
+        false: throwingBranch,
+      }),
+    });
+    try {
+      await expect(client.ping({ value: 'ok' })).resolves.toBe('A:ok');
+      expect(called).toBe(false);
+    } finally {
+      await client.dispose();
+    }
+  });
+
+  it('closes partially acquired branch resources on abort during initialization', async () => {
+    let attempt = 0;
+    let acquired = 0;
+    let released = 0;
+    let resolveAcquired: (() => void) | undefined;
+    const firstAcquired = new Promise<void>((r) => {
+      resolveAcquired = r;
+    });
+    const inner = localLink({ handlers: makeTaggedHandlers('A') });
+
+    const slowInitLink = Link.make((group) =>
+      Effect.gen(function* () {
+        const current = ++attempt;
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            acquired += 1;
+            if (current === 1) resolveAcquired?.();
+          }),
+          () =>
+            Effect.sync(() => {
+              released += 1;
+            }),
+        );
+        if (current === 1) return yield* Effect.never;
+        return yield* inner.makeClient(group);
+      }),
+    );
+
+    const client = createClient(taggedRouter, {
+      link: splitLink({
+        condition: () => true,
+        true: slowInitLink,
+        false: localLink({ handlers: makeTaggedHandlers('B') }),
+      }),
+    });
+
+    try {
+      const ac = new AbortController();
+      const firstCall = client.ping({ value: 'first' }, { signal: ac.signal });
+      await firstAcquired;
+      ac.abort();
+      expect(await rejectionOf(firstCall)).toBeInstanceOf(RpcInterrupted);
+      // Partially acquired resource from the aborted attempt is closed immediately.
+      expect(acquired).toBe(1);
+      expect(released).toBe(1);
+
+      // Retry cleanly initializes once with only 1 live resource.
+      await expect(client.ping({ value: 'retry' })).resolves.toBe('A:retry');
+      expect(acquired).toBe(2);
+      expect(released).toBe(1);
+    } finally {
+      await client.dispose();
+    }
+
+    expect(released).toBe(2);
+  });
 });

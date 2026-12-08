@@ -4,10 +4,11 @@ Disclosed reference for [`SKILL.md`](../SKILL.md). Consult the relevant section 
 
 ## Next.js App Router (`@rpc-effect/next`)
 
-- **Route handler:** `createRouteHandler(router, { handlers, path: '/api/rpc' })` in `app/api/rpc/[[...rpc]]/route.ts` — export `{ GET, POST }` (or `POST`). The `path` must match the route mount.
-- **RSC prefetch & hydration:** `createRscHelpers(router, { handlers })` gives `{ rpc, queryClient, prefetch, HydrateClient }`. Wrap client trees in `<HydrateClient>` so `Schema.Class` instances and `Schema.TaggedError`s survive the RSC → client JSON boundary.
-- **Gotcha (streaming SSR errors):** A prefetched query that fails while streaming loses its error class instance; `await` the prefetch when the page branches on typed errors.
-- **Server actions:** `createServerActions(router, { handlers })` returns actions typed with the payload's Flight-sendable encoded input; consume them in client components with `useServerAction`.
+- **Route handler:** `createRouteHandler(router, { handlers, path: '/api/rpc' })` in `app/api/rpc/[[...rpc]]/route.ts` — export `{ GET, POST }` (`GET` answers `405`; every call is `POST`). `path` defaults to `/api/rpc` and must match the route mount.
+- **Client provider:** `createNextRpcClient(router)` in a `'use client'` module gives `{ RpcProvider, useRpc, useRpcClient, HydrationBoundary }`.
+- **RSC prefetch & hydration:** `createRscHelpers(router, { handlers }, { HydrationBoundary })` gives `{ getQueryClient, rpc, prefetch, HydrateClient, caller }`. Wrap client trees in `<HydrateClient>` so `Schema.Class` instances and `Schema.TaggedError`s survive the RSC → client JSON boundary.
+- **Gotcha (streaming SSR errors):** `prefetch(...)` is fire-and-forget (`void`); a query that fails while streaming loses its error class instance. Call `await getQueryClient().prefetchQuery(rpc.x.queryOptions(...))` when the page branches on typed errors so the failure settles before dehydration.
+- **Server actions:** `createServerActionCaller(router, { handlers })` in a `'use server'` file builds actions that accept Flight-sendable encoded inputs and resolve an encoded `Exit`; consume them in client components with `useServerAction` (or `unwrapActionResult` / `decodeActionResult`).
 
 ## TanStack Start (`@rpc-effect/start`)
 
