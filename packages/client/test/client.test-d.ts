@@ -1,6 +1,13 @@
-import { query, Router } from '@rpc-effect/core';
-import type { Effect, Layer, Stream } from 'effect';
-import { Schema } from 'effect';
+import {
+  mutation,
+  Procedure,
+  query,
+  Router,
+  subscription,
+  type inferError,
+} from '@rpc-effect/core';
+import { Effect, Schema } from 'effect';
+import type { Layer, Stream } from 'effect';
 import { RpcMiddleware } from 'effect/rpc';
 import type { Rpc } from 'effect/rpc';
 import { describe, expectTypeOf, it } from 'vite-plus/test';
@@ -10,6 +17,8 @@ import {
   localLink,
   type Client,
   type ClientError,
+  type inferClientError,
+  type inferEffectClientError,
   type ProcedureCallOptions,
   type RpcDefect,
   type RpcInterrupted,
@@ -33,6 +42,29 @@ declare const partialHandlers: Layer.Layer<Rpc.ToHandler<Router.Rpcs<typeof part
 class Token extends RpcMiddleware.Service<Token>()('Token', { requiredForClient: true }) {}
 const router = Router.make({ secret: query({ success: Schema.String }).middleware(Token) });
 declare const tokenClient: Layer.Layer<RpcMiddleware.ForClient<Token>>;
+class LocalFailure extends Schema.TaggedError<LocalFailure>()('LocalFailure', {}) {}
+class ServerAuthError extends Schema.TaggedError<ServerAuthError>()('ServerAuthError', {}) {}
+class LocalGuard extends RpcMiddleware.Service<LocalGuard, { clientError: LocalFailure }>()(
+  'LocalGuard',
+  { requiredForClient: true },
+) {}
+class MixedGuard extends RpcMiddleware.Service<MixedGuard, { clientError: LocalFailure }>()(
+  'MixedGuard',
+  { error: ServerAuthError, requiredForClient: true },
+) {}
+
+const clientErrorRouter = Router.make({
+  health: query({ success: Schema.String }).middleware(LocalGuard),
+  update: mutation({ success: Schema.String, error: Schema.String }).middleware(LocalGuard),
+  watch: subscription({ success: Schema.Finite }).middleware(LocalGuard),
+  built: Procedure.output(Schema.String)
+    .query(() => Effect.succeed('ok'))
+    .middleware(MixedGuard),
+  plain: query({ success: Schema.String }),
+});
+type ClientErrRec = Router.Record<typeof clientErrorRouter>;
+declare const errClient: Client<typeof clientErrorRouter>;
+
 type Rec = Router.Record<AppRouter>;
 
 describe('Promise client types', () => {
@@ -138,5 +170,45 @@ describe('createClient option types', () => {
     expectTypeOf(
       createClient(router, { link, middleware: tokenClient }).secret,
     ).returns.toEqualTypeOf<Promise<string>>();
+  });
+
+  it('includes client-only middleware errors in client error types while keeping inferError server-only', () => {
+    // Client-only error appears in Promise and Effect client error helpers.
+    expectTypeOf<inferClientError<ClientErrRec['health']>>().toEqualTypeOf<
+      ClientError<LocalFailure>
+    >();
+    expectTypeOf<Client.Error<ClientErrRec['health']>>().toEqualTypeOf<ClientError<LocalFailure>>();
+    expectTypeOf<inferEffectClientError<ClientErrRec['health']>>().toEqualTypeOf<
+      LocalFailure | RpcTransportError
+    >();
+    expectTypeOf(errClient.$effect.health).returns.toEqualTypeOf<
+      Effect.Effect<string, LocalFailure | RpcTransportError>
+    >();
+    // @ts-expect-error - LocalFailure cannot be omitted from the Effect error channel
+    const _bad: Effect.Effect<string, RpcTransportError> = errClient.$effect.health();
+    void _bad;
+
+    // Mutations, subscriptions, and ProcedureWithHandler also include clientError.
+    expectTypeOf<inferClientError<ClientErrRec['update']>>().toEqualTypeOf<
+      ClientError<string | LocalFailure>
+    >();
+    expectTypeOf(errClient.$effect.watch).returns.toEqualTypeOf<
+      Stream.Stream<number, LocalFailure | RpcTransportError>
+    >();
+    expectTypeOf<inferClientError<ClientErrRec['watch']>>().toEqualTypeOf<
+      ClientError<LocalFailure>
+    >();
+    expectTypeOf<inferClientError<ClientErrRec['built']>>().toEqualTypeOf<
+      ClientError<ServerAuthError | LocalFailure>
+    >();
+
+    // Server/schema error inference stays distinct from client-only middleware errors.
+    expectTypeOf<inferError<ClientErrRec['health']>>().toEqualTypeOf<never>();
+    expectTypeOf<inferError<ClientErrRec['watch']>>().toEqualTypeOf<never>();
+    expectTypeOf<inferError<ClientErrRec['plain']>>().toEqualTypeOf<never>();
+    expectTypeOf<inferClientError<ClientErrRec['plain']>>().toEqualTypeOf<ClientError<never>>();
+    expectTypeOf<
+      inferEffectClientError<ClientErrRec['plain']>
+    >().toEqualTypeOf<RpcTransportError>();
   });
 });

@@ -1,6 +1,14 @@
 // Type-level guarantees of the options proxy (run by Vitest typecheck).
 import type { Client } from '@rpc-effect/client';
-import type { ClientError } from '@rpc-effect/core';
+import {
+  mutation as defineMutation,
+  query as defineQuery,
+  Router,
+  subscription as defineSubscription,
+  type ClientError,
+} from '@rpc-effect/core';
+import { Schema } from 'effect';
+import { RpcMiddleware } from 'effect/rpc';
 import {
   QueryClient,
   useInfiniteQuery,
@@ -26,6 +34,25 @@ import type { AppRouter, Forbidden, Post, PostNotFound } from './fixtures.js';
 declare const client: Client<AppRouter>;
 declare const rpc: RpcOptionsProxy<AppRouter>;
 const queryClient = new QueryClient();
+
+class LocalFailure extends Schema.TaggedError<LocalFailure>()('LocalFailure', {}) {}
+class LocalGuard extends RpcMiddleware.Service<LocalGuard, { clientError: LocalFailure }>()(
+  'LocalGuard',
+  { requiredForClient: true },
+) {}
+const guardedRouter = Router.make({
+  health: defineQuery({ success: Schema.String }).middleware(LocalGuard),
+  feed: defineQuery({
+    payload: { cursor: Schema.optional(Schema.Finite) },
+    success: Schema.String,
+  }).middleware(LocalGuard),
+  save: defineMutation({ payload: { name: Schema.String }, success: Schema.String }).middleware(
+    LocalGuard,
+  ),
+  watch: defineSubscription({ success: Schema.Finite }).middleware(LocalGuard),
+  plain: defineQuery({ success: Schema.String }),
+});
+declare const guardedRpc: RpcOptionsProxy<typeof guardedRouter>;
 
 type Page = { readonly items: ReadonlyArray<Post>; readonly nextCursor: number | null };
 
@@ -136,5 +163,30 @@ describe('proxy', () => {
     }>();
     expectTypeOf<inferProxyOutput<typeof rpc.post.byId>>().toEqualTypeOf<Post>();
     expectTypeOf<inferProxyError<typeof rpc.post.create>>().toEqualTypeOf<ClientError<Forbidden>>();
+  });
+
+  test('propagates client-only middleware errors into query, mutation and subscription types', () => {
+    const q = useQuery(guardedRpc.health.queryOptions());
+    expectTypeOf(q.error).toEqualTypeOf<ClientError<LocalFailure> | null>();
+
+    const inf = useInfiniteQuery(
+      guardedRpc.feed.infiniteQueryOptions({}, { getNextPageParam: () => null }),
+    );
+    expectTypeOf(inf.error).toEqualTypeOf<ClientError<LocalFailure> | null>();
+
+    const mut = useMutation(guardedRpc.save.mutationOptions());
+    expectTypeOf(mut.error).toEqualTypeOf<ClientError<LocalFailure> | null>();
+
+    const sub = useSubscription(
+      guardedRpc.watch.subscriptionOptions(undefined, {
+        onError: (error) => expectTypeOf(error).toEqualTypeOf<ClientError<LocalFailure>>(),
+      }),
+    );
+    expectTypeOf(sub).toEqualTypeOf<RpcSubscriptionResult<number, ClientError<LocalFailure>>>();
+
+    expectTypeOf<inferProxyError<typeof guardedRpc.health>>().toEqualTypeOf<
+      ClientError<LocalFailure>
+    >();
+    expectTypeOf<inferProxyError<typeof guardedRpc.plain>>().toEqualTypeOf<ClientError<never>>();
   });
 });

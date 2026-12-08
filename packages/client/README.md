@@ -77,8 +77,8 @@ See [Links](#links) for `wsLink` / `localLink` and [Effect client](#effect-clien
 
 **Invariants**
 
-- Typed errors are the procedure's `Schema.TaggedError` instances, discriminated by `_tag`.
-- Promise rejections are `ClientError<E> = E | RpcDefect | RpcTransportError | RpcInterrupted`; `$effect` calls fail with `E | RpcTransportError` (defects are defects, cancellation is interruption).
+- Typed errors are the procedure's `Schema.TaggedError` instances (plus any client-only middleware `clientError` failures), discriminated by `_tag`.
+- Promise rejections are `ClientError<E> = E | RpcDefect | RpcTransportError | RpcInterrupted` (where `E` includes procedure/server-middleware errors and client-only middleware `clientError`); `$effect` calls fail with `E | RpcTransportError` (defects are defects, cancellation is interruption). Client-only middleware failures are never added to wire codecs (`inferError<D>` stays server-only).
 - `httpLink` / `httpBatchLink` need an absolute `http(s):` URL and `wsLink` an absolute `ws(s):` URL; anything else throws when the link is created.
 - `httpBatchLink({ ...httpLink options, maxItems? })` sends the queries called in the same tick (within 1 ms of the first) in one POST (`effect/rpc`'s batching HTTP protocol), split into POSTs of at most `maxItems` (a positive integer; default unlimited, otherwise the link throws when created). Mutations and subscriptions are never batched: one POST each, like `httpLink`. The server needs no option: every `@rpc-effect/server` HTTP adapter already accepts several requests in one body and streams the responses back by request id (NDJSON: each call settles as soon as its own result arrives).
 - Batched calls keep their own typed errors, decoding and middleware. A `headers` function runs once per POST. A non-2xx response or network error fails every call of the POST with `RpcTransportError`; a typed failure or defect fails only its call.

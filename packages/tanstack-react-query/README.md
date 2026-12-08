@@ -114,9 +114,7 @@ export function PostTitle({ id }: { id: number }) {
 
 **Invariants**
 
-- `error` is `ClientError<E> = E | RpcDefect | RpcTransportError | RpcInterrupted` (from
-  `@rpc-effect/core`); the infrastructure tags are `@rpc-effect/RpcDefect`,
-  `@rpc-effect/RpcTransportError` and `@rpc-effect/RpcInterrupted`.
+- `error` is `inferClientError<D>` (`ClientError<E> = E | RpcDefect | RpcTransportError | RpcInterrupted` from `@rpc-effect/core`, where `E` includes procedure/server-middleware schema errors and any client-only middleware `clientError` failures); the infrastructure tags are `@rpc-effect/RpcDefect`, `@rpc-effect/RpcTransportError` and `@rpc-effect/RpcInterrupted`.
 - `data` is the decoded output: `Schema.Class` values are real instances, `Schema.Date` fields are
   `Date`.
 - Query keys are `[path, { input?, type: 'query' | 'infinite' }]` with `path` a string array
