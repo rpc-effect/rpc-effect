@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 // Client side: `useServerAction` (tRPC `next/src/app-dir/{client,procedureErrors}.test.tsx`) and the
 // `createNextRpcClient` provider (tRPC's `trpc/client.tsx`) talking to the route handler.
+import { query, Router } from '@rpc-effect/core';
+import { Handlers } from '@rpc-effect/server';
 import { useQuery } from '@tanstack/react-query';
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { Exit } from 'effect';
+import { Effect, Exit, Layer, Schema } from 'effect';
+import { Headers } from 'effect/http';
+import { RpcMiddleware } from 'effect/rpc';
 import * as React from 'react';
 import { afterEach, describe, expect, test } from 'vite-plus/test';
 import {
@@ -211,5 +215,50 @@ describe('createNextRpcClient', () => {
   test('getQueryClient() is a browser singleton', () => {
     const { getQueryClient } = createNextRpcClient(appRouter);
     expect(getQueryClient()).toBe(getQueryClient());
+  });
+
+  test('runs requiredForClient middleware supplied to createNextRpcClient', async () => {
+    class Unauthorized extends Schema.TaggedError<Unauthorized>()('Unauthorized', {}) {}
+    class Token extends RpcMiddleware.Service<Token>()('Token', {
+      error: Unauthorized,
+      requiredForClient: true,
+    }) {}
+
+    const guardedRouter = Router.make({
+      secret: query({ success: Schema.String }).middleware(Token),
+    });
+    const guardedHandlers = Layer.merge(
+      Handlers.make(guardedRouter, { secret: () => Effect.succeed('classified') }),
+      Layer.succeed(Token)((effect, { headers }) =>
+        headers['authorization'] === 'Bearer next-ok' ? effect : Effect.fail(new Unauthorized()),
+      ),
+    );
+    const TokenClient = RpcMiddleware.layerClient(Token, ({ request, next }) =>
+      next({
+        ...request,
+        headers: Headers.set(request.headers, 'authorization', 'Bearer next-ok'),
+      }),
+    );
+
+    await using route = createRouteHandler(guardedRouter, { handlers: guardedHandlers });
+    const { RpcProvider, useRpc } = createNextRpcClient(guardedRouter, {
+      url: '/api/rpc',
+      middleware: TokenClient,
+      fetch: (input, init) => route.POST(new Request(input, init)),
+    });
+
+    const SecretView = (): React.ReactElement => {
+      const rpc = useRpc();
+      const { data, error } = useQuery(rpc.secret.queryOptions());
+      if (error !== null) return <p>error {error._tag}</p>;
+      return <p>{data ?? 'loading'}</p>;
+    };
+
+    render(
+      <RpcProvider queryClient={makeQueryClient()}>
+        <SecretView />
+      </RpcProvider>,
+    );
+    expect(await screen.findByText('classified')).toBeDefined();
   });
 });

@@ -81,6 +81,10 @@ that read the cache, and server actions that keep typed errors.
   singleton.
 - Relative client urls are resolved with `getBaseUrl()` because `httpLink` needs absolute urls,
   also during SSR.
+- Routers with `requiredForClient` middleware require `middleware` (`RpcMiddleware.layerClient(...)`)
+  on `createNextRpcClient`, and require it either in `middleware` or already provided by `handlers`
+  (`Caller.Requirements<R>`) on `createRscHelpers({ handlers })`. `{ client }` relies on the
+  already-typed `Client<R>`.
 - `router` is a `Router.Input`: a `Router.make` router or a router service class. Types are
   computed with `Router.Of<X>`, so both forms infer the same helpers. Type helpers
   (`NextRpcClient<R>`, `ServerActionCaller<R>`, `InputAt<R, P>`, ...) take a router type:
@@ -281,7 +285,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 browser, and a client over `httpLink`. Relative urls resolve against `getBaseUrl()`:
 `window.location.origin` in the browser, `https://$VERCEL_URL` on Vercel, otherwise
 `http://localhost:$PORT`. `httpLink` needs an absolute url, even during SSR. Other options:
-`headers`, `serialization`, `fetch`, `middleware`, `makeQueryClient`.
+`headers`, `serialization`, `fetch`, `middleware` (required when the router uses
+`requiredForClient` middleware), `makeQueryClient`.
 
 ## 5. Server helpers — `trpc/server.tsx`
 
@@ -318,6 +323,9 @@ export const { getQueryClient, rpc, HydrateClient, prefetch, caller } = createRs
   the handler layer is built once, `headers` apply to both, and disposing either disposes both.
 - `{ client }` instead of `{ handlers }` uses an existing client, for example `httpLink` to
   another service.
+- If the router uses `requiredForClient` middleware, pass the client middleware layer as
+  `middleware` alongside server `handlers`, or merge it into `handlers` (`Caller.Requirements<R>`).
+  Omitting it from both is a type error.
 - `keyPrefix` must equal `createNextRpcClient`'s `keyPrefix`. `dehydrateOptions` are passed to `dehydrate`.
 
 ## 6. Page — `app/page.tsx`

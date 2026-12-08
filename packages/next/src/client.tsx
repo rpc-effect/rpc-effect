@@ -11,7 +11,12 @@
  * @since 0.1.0
  */
 import { createClient, httpLink } from '@rpc-effect/client';
-import type { Client, HeadersOption, SerializationOption } from '@rpc-effect/client';
+import type {
+  Client,
+  HeadersOption,
+  MiddlewareOption,
+  SerializationOption,
+} from '@rpc-effect/client';
 import { Router } from '@rpc-effect/core';
 import { createHydrationHelpers, createRpcContext } from '@rpc-effect/tanstack-react-query';
 import type {
@@ -74,19 +79,7 @@ export const getBaseUrl = (): string => {
   return `http://localhost:${env?.['PORT'] ?? '3000'}`;
 };
 
-/**
- * Options of {@link createNextRpcClient}. All are optional.
- *
- * **Details**
- *
- * - `keyPrefix` prefixes every query key of `useRpc()`. Give `createRscHelpers` the same
- *   `keyPrefix`, or client components will not find the data prefetched on the server.
- *
- * @see {@link createNextRpcClient}
- * @category options
- * @since 0.1.0
- */
-export interface NextRpcClientOptions<P extends string | undefined = undefined> {
+type NextRpcClientBaseOptions<P extends string | undefined> = {
   /** Url of the route handler; relative urls resolve against `getBaseUrl()`. Default `/api/rpc`. */
   readonly url?: string | URL | undefined;
   /** Headers of every request (a function is evaluated per request). */
@@ -95,8 +88,6 @@ export interface NextRpcClientOptions<P extends string | undefined = undefined> 
   readonly serialization?: SerializationOption | undefined;
   /** Custom `fetch` (tests, polyfills, ...). */
   readonly fetch?: typeof globalThis.fetch | undefined;
-  /** Client-side middleware layers (for middleware declared with `requiredForClient: true`). */
-  readonly middleware?: Layer.Layer<never, unknown> | undefined;
   /** Creates query clients. Defaults to {@link makeQueryClient}. */
   readonly makeQueryClient?: (() => QueryClient) | undefined;
   /**
@@ -104,7 +95,36 @@ export interface NextRpcClientOptions<P extends string | undefined = undefined> 
    * the `keyPrefix` of `createRscHelpers` so hydrated data is found. Default: no prefix.
    */
   readonly keyPrefix?: P;
-}
+};
+
+type NextRpcClientRuntimeOptions<P extends string | undefined> = NextRpcClientBaseOptions<P> & {
+  readonly middleware?: Layer.Layer<never, unknown> | undefined;
+};
+
+/**
+ * Options of {@link createNextRpcClient}. All are optional unless the router uses middleware
+ * declared with `requiredForClient: true`, in which case `middleware` is required.
+ *
+ * **Details**
+ *
+ * - `keyPrefix` prefixes every query key of `useRpc()`. Give `createRscHelpers` the same
+ *   `keyPrefix`, or client components will not find the data prefetched on the server.
+ * - `middleware` carries {@link MiddlewareOption} from `@rpc-effect/client`: it is required when
+ *   the router uses `requiredForClient` middleware and optional otherwise.
+ *
+ * @see {@link createNextRpcClient}
+ * @category options
+ * @since 0.1.0
+ */
+export type NextRpcClientOptions<
+  R extends Router.Any = Router.Any,
+  P extends string | undefined = undefined,
+> = NextRpcClientBaseOptions<P> & MiddlewareOption<R>;
+
+type NextRpcClientArgs<R extends Router.Any, P extends string | undefined> =
+  {} extends MiddlewareOption<R>
+    ? [options?: NextRpcClientOptions<R, P>]
+    : [options: NextRpcClientOptions<R, P>];
 
 /**
  * Props of the `RpcProvider` of {@link createNextRpcClient}.
@@ -156,7 +176,7 @@ const createNextRpcClientFor = <
   const P extends string | undefined = undefined,
 >(
   router: R,
-  options: NextRpcClientOptions<P> = {},
+  options: NextRpcClientRuntimeOptions<P> = {},
 ): NextRpcClient<R, P> => {
   // The flags only shape the proxy's types; at runtime the context provider accepts an optional
   // `keyPrefix` (it only forwards a defined one), so widen its props to that.
@@ -182,14 +202,14 @@ const createNextRpcClientFor = <
   };
 
   const newClient = (): Client<R> =>
-    createClient(router, {
+    createClient<R>(router, {
       link: httpLink({
         url: new URL(options.url ?? '/api/rpc', getBaseUrl()),
         ...(options.serialization !== undefined && { serialization: options.serialization }),
         ...(options.fetch !== undefined && { fetch: options.fetch }),
       }),
       ...(options.headers !== undefined && { headers: options.headers }),
-      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- the public `middleware` option accepts any layer error, as `createClient`'s own option does
+      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- the public `middleware` option accepts any layer error, matching `createClient`
       ...(options.middleware !== undefined && { middleware: options.middleware }),
     });
 
@@ -225,7 +245,7 @@ const createNextRpcClientFor = <
 /** `createNextRpcClient` for a router or a router service: normalises the input with `Router.from`. */
 const createNextRpcClientFromInput = (
   input: Router.Input,
-  options?: NextRpcClientOptions<string | undefined>,
+  options?: NextRpcClientRuntimeOptions<string | undefined>,
 ): unknown => {
   const router: Router.Any = Router.from(input);
   return createNextRpcClientFor(router, options);
@@ -266,6 +286,8 @@ const createNextRpcClientFromInput = (
  *   an absolute `url` so SSR does not call `http://localhost:$PORT`.
  * - `keyPrefix` must be the same here and in `createRscHelpers`; with different prefixes (or a
  *   prefix on one side only) the query keys do not match and client components refetch.
+ * - Routers with `requiredForClient` middleware require the `middleware` option
+ *   (`RpcMiddleware.layerClient(...)`); omitting `options` or `middleware` is a type error.
  *
  * **Example** (trpc/client.tsx, a `'use client'` module)
  *
@@ -337,11 +359,11 @@ const createNextRpcClientFromInput = (
 export const createNextRpcClient: {
   <R extends Router.Any, const P extends string | undefined = undefined>(
     router: R,
-    options?: NextRpcClientOptions<P>,
+    ...args: NextRpcClientArgs<R, P>
   ): NextRpcClient<R, P>;
   <X extends Router.Input, const P extends string | undefined = undefined>(
     router: X,
-    options?: NextRpcClientOptions<P>,
+    ...args: NextRpcClientArgs<Router.Of<NoInfer<X>>, P>
   ): NextRpcClient<Router.Of<X>, P>;
 } =
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- both overloads normalise the input with `Router.from` and continue with that router, which is what the implementation does; checking the overloads against it structurally instantiates `Router.Of<Router.Input>`, which is too deep
