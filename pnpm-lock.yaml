@@ -64,8 +64,8 @@ catalogs:
       specifier: ^4.0.1
       version: 4.0.7
     electron:
-      specifier: ^44.5.1
-      version: 44.5.1
+      specifier: ^45.6.1
+      version: 45.6.1
     esbuild:
       specifier: ^0.21.5
       version: 0.21.5
@@ -181,7 +181,7 @@ importers:
         version: 19.3.0(@types/react@19.3.0)
       electron:
         specifier: 'catalog:'
-        version: 44.5.1
+        version: 45.6.1
 
   examples/next:
     dependencies:
@@ -454,7 +454,7 @@ importers:
         version: link:../test-utils
       electron:
         specifier: 'catalog:'
-        version: 44.5.1
+        version: 45.6.1
 
   packages/next:
     dependencies:
@@ -686,7 +686,7 @@ importers:
         version: 4.0.7
       electron:
         specifier: 'catalog:'
-        version: 44.5.1
+        version: 45.6.1
       next:
         specifier: 'catalog:'
         version: 16.3.8(@babel/core@7.29.7)(@playwright/test@1.64.1)(@types/node@24.19.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -2841,8 +2841,8 @@ packages:
   electron-to-chromium@1.5.444:
     resolution: {integrity: sha512-5ss/uJfoDYDHT0lfJzT6FbcskIzROIOPf0BbbFkGcvDzoJU7i//9GDrwwIHQVmIsrAGiF3ihpADBRIsrEFt1rQ==}
 
-  electron@44.5.1:
-    resolution: {integrity: sha512-lx7AYoFIiyvEvgvpyWO9kOC60xtNPpiPZAth6Fmg9NutzpCAMLwpUlaBY2EXfZyIgUdzEmLMj9KvK0Vrokl1yQ==}
+  electron@45.6.1:
+    resolution: {integrity: sha512-HgOQLBBGC7adDbgrU/d75XczdR/MFledQootE+nLeXieizOCKaY32LmSb5yzz8MD7R4ILv8FF4ygkl8YmXk8Lw==}
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -5622,7 +5622,7 @@ snapshots:
 
   electron-to-chromium@1.5.444: {}
 
-  electron@44.5.1:
+  electron@45.6.1:
     dependencies:
       '@electron-internal/extract-zip': 1.0.5
       '@electron/get': 5.1.0
