@@ -22,12 +22,15 @@ export const drain = async <A>(
 };
 
 /** Resolves when `promise` settles, or rejects after `ms` milliseconds. */
-export const within = <A>(promise: Promise<A>, ms = 2000): Promise<A> =>
-  new Promise<A>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`Timed out after ${ms}ms`)), ms);
+export const within = <A>(promise: Promise<A>, ms = 2000): Promise<A> => {
+  // Capture the caller stack before scheduling the timer so timeouts report which step hung.
+  const timeout = new Error(`Timed out after ${ms}ms`);
+  return new Promise<A>((resolve, reject) => {
+    const timer = setTimeout(() => reject(timeout), ms);
     promise
       .then(resolve, (error: unknown) => {
         reject(error instanceof Error ? error : new Error(String(error)));
       })
       .finally(() => clearTimeout(timer));
   });
+};
