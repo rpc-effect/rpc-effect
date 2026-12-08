@@ -87,17 +87,29 @@ const withClient = async (
     /** The `signal` of every fetch, in call order: one entry per POST. */
     readonly signals: ReadonlyArray<AbortSignal>;
     readonly open: () => void;
+    readonly gatedStarted: Promise<void>;
+    readonly hangStarted: Promise<void>;
     readonly hangInterrupted: Promise<void>;
   }) => Promise<void>,
 ): Promise<void> => {
   const format = options.format ?? 'ndjson';
   const gate = deferred();
+  const gatedStarted = deferred();
+  const hangStarted = deferred();
   const hangInterrupted = deferred();
   const handlers = router.group.toLayer({
     item: ({ id }) =>
       id < 0 ? Effect.fail(new Missing({ id })) : Effect.succeed(new Item({ id })),
-    gated: () => Effect.promise(() => gate.promise).pipe(Effect.as('opened')),
-    hang: () => Effect.never.pipe(Effect.onInterrupt(() => Effect.sync(hangInterrupted.resolve))),
+    gated: () =>
+      Effect.sync(gatedStarted.resolve).pipe(
+        Effect.andThen(Effect.promise(() => gate.promise)),
+        Effect.as('opened'),
+      ),
+    hang: () =>
+      Effect.sync(hangStarted.resolve).pipe(
+        Effect.andThen(Effect.never),
+        Effect.onInterrupt(() => Effect.sync(hangInterrupted.resolve)),
+      ),
     header: (_, { headers }) => Effect.succeed(headers['x-batch'] ?? ''),
     // Opens the gate once the header is set, so no call of the POST can finish before it.
     stamp: () =>
@@ -138,7 +150,14 @@ const withClient = async (
     }),
   });
   try {
-    await test({ client, signals, open: gate.resolve, hangInterrupted: hangInterrupted.promise });
+    await test({
+      client,
+      signals,
+      open: gate.resolve,
+      gatedStarted: gatedStarted.promise,
+      hangStarted: hangStarted.promise,
+      hangInterrupted: hangInterrupted.promise,
+    });
   } finally {
     await client.dispose();
     await web.dispose();
@@ -327,16 +346,15 @@ describe('httpBatchLink limits, errors and abort', () => {
     }));
 
   it('keeps the POST open when every call in it is aborted, until dispose', () =>
-    withClient({}, async ({ client, signals, hangInterrupted }) => {
+    withClient({}, async ({ client, signals, gatedStarted, hangStarted, hangInterrupted }) => {
       const first = new AbortController();
       const second = new AbortController();
       const hung = rejectionOf(client.hang(undefined, { signal: first.signal }));
       const gated = rejectionOf(client.gated(undefined, { signal: second.signal }));
-      await within(
-        (async () => {
-          while (signals.length === 0) await new Promise((resolve) => setTimeout(resolve, 1));
-        })(),
-      );
+      // Wait for both handlers to enter on the server before aborting and disposing, so dispose
+      // cannot abort the POST before `hang` has installed its interruption finalizer.
+      await within(Promise.all([hangStarted, gatedStarted]));
+      expect(signals).toHaveLength(1);
       first.abort();
       expect(await within(hung)).toBeInstanceOf(RpcInterrupted);
       expect(signals[0]?.aborted).toBe(false);
