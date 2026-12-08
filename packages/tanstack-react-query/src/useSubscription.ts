@@ -231,14 +231,18 @@ export const useSubscription = <TOutput, TError>(
 
   const updateStateRef = React.useRef<(update: (prev: $Result) => $Result) => void>(() => {});
 
+  // `enabled` of the last committed render (updated by the effect below, before `reset` runs).
+  const committedEnabledRef = React.useRef(enabled);
+
   const reset = React.useCallback((): void => {
     // Stop the previous subscription.
     currentSubscriptionRef.current();
     currentSubscriptionRef.current = () => {};
     const updateState = updateStateRef.current;
-    // Read the latest options: a `reset` kept from an earlier render (`enabled` then, `skipToken`
-    // now) must not move a skipped subscription to `connecting`, which nothing would clear.
-    const isEnabled = optsRef.current.enabled;
+    // Read the committed `enabled`, not this render's: a `reset` kept from an earlier render
+    // (`enabled` then, `skipToken` now) must not move a skipped subscription to `connecting`, and
+    // options of an uncommitted render must not start a stream no cleanup owns.
+    const isEnabled = committedEnabledRef.current;
     updateState(() => initialState(isEnabled, reset));
     if (!isEnabled) return;
     const unsubscribe = optsRef.current.subscribe({
@@ -302,6 +306,10 @@ export const useSubscription = <TOutput, TError>(
 
   // `reset` changes with the input / `enabled`: expose the current one.
   (latest.current as Mutable<$Result>).reset = reset;
+
+  React.useEffect(() => {
+    committedEnabledRef.current = enabled;
+  }, [enabled]);
 
   React.useEffect(() => {
     if (!enabled) {
