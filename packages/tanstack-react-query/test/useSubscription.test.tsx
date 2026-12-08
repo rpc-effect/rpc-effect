@@ -403,4 +403,63 @@ describe('useSubscription', () => {
     await Promise.all(clients.map((client) => client.dispose()));
     queryClient.clear();
   });
+
+  test('skipToken keeps useSubscription idle regardless of enabled and subscribes once real input arrives', async () => {
+    await using ctx = await testReactResource();
+
+    function MyComponent({
+      input,
+      enabled,
+    }: {
+      readonly input: { readonly offset: number } | typeof skipToken;
+      readonly enabled?: boolean;
+    }) {
+      const rpc = ctx.useRpc();
+      const options =
+        enabled === undefined
+          ? rpc.events.subscriptionOptions(input)
+          : rpc.events.subscriptionOptions(input, { enabled });
+      const result = useSubscription(options);
+      return <pre>{`status:${result.status} data:${result.data ?? 'NO_DATA'}`}</pre>;
+    }
+
+    // skipToken with enabled omitted -> idle
+    const utils = ctx.renderApp(<MyComponent input={skipToken} />);
+    expect(utils.container.textContent).toBe('status:idle data:NO_DATA');
+    expect(ctx.listenerCount()).toBe(0);
+
+    // skipToken with enabled: true -> still idle (never stuck in connecting)
+    ctx.rerenderApp(utils, <MyComponent input={skipToken} enabled={true} />);
+    expect(utils.container.textContent).toBe('status:idle data:NO_DATA');
+    expect(ctx.listenerCount()).toBe(0);
+
+    // skipToken with enabled: false -> idle
+    ctx.rerenderApp(utils, <MyComponent input={skipToken} enabled={false} />);
+    expect(utils.container.textContent).toBe('status:idle data:NO_DATA');
+    expect(ctx.listenerCount()).toBe(0);
+
+    // transition to real input with enabled: false -> still idle
+    ctx.rerenderApp(utils, <MyComponent input={{ offset: 5 }} enabled={false} />);
+    expect(utils.container.textContent).toBe('status:idle data:NO_DATA');
+    expect(ctx.listenerCount()).toBe(0);
+
+    // transition to real input with enabled: true -> connects and streams data
+    ctx.rerenderApp(utils, <MyComponent input={{ offset: 5 }} enabled={true} />);
+    await waitFor(() => {
+      expect(utils.container.textContent).toBe('status:pending data:NO_DATA');
+      expect(ctx.listenerCount()).toBe(1);
+    });
+    act(() => ctx.emit(7));
+    await waitFor(() => {
+      expect(utils.container.textContent).toBe('status:pending data:12');
+    });
+
+    // transition back to skipToken with enabled: true -> closes stream and returns to idle
+    ctx.rerenderApp(utils, <MyComponent input={skipToken} enabled={true} />);
+    await waitFor(() => {
+      expect(utils.container.textContent).toBe('status:idle data:NO_DATA');
+      expect(ctx.listenerCount()).toBe(0);
+    });
+    expect(ctx.state.closed).toEqual([5]);
+  });
 });

@@ -78,9 +78,10 @@ export interface RpcSubscriptionOptionsIn<TOutput, TError> extends RpcSubscripti
   TError
 > {
   /**
-   * Set to `false` to keep `useSubscription` from subscribing. Defaults to `true` unless the input
-   * is `skipToken`. Only `useSubscription` reads it: calling `subscribe` yourself starts the
-   * stream even when it is `false` (as in tRPC).
+   * Set to `false` to keep `useSubscription` from subscribing. Defaults to `true` for real inputs
+   * and is always `false` when the input is `skipToken` (even if `enabled: true` is passed). Only
+   * `useSubscription` reads it: calling `subscribe` yourself starts the stream for a real input
+   * even when `enabled` is `false` (as in tRPC), while `skipToken` never starts a request.
    */
   enabled?: boolean;
   /** Request options (headers). */
@@ -143,7 +144,8 @@ export interface RpcSubscriptionOptionsOut<TOutput, TError, TFeatureFlags extend
  *
  * **Details**
  *
- * - `enabled` defaults to `true`, or `false` when the input is `skipToken`.
+ * - `enabled` defaults to `true`, and is always `false` when the input is `skipToken` (even when
+ *   `enabled: true` is passed).
  * - Elements are decoded with the procedure's success schema (class instances), errors are
  *   `ClientError<E>`.
  * - `subscribe(callbacks)` starts the stream and returns a function that stops it; aborting
@@ -207,7 +209,7 @@ export const rpcSubscriptionOptions = (args: {
   readonly opts: RpcSubscriptionOptionsIn<unknown, unknown> | undefined;
 }): RpcSubscriptionOptionsOut<unknown, unknown, FeatureFlags> => {
   const { client, call, path, queryKey, input, opts = {} } = args;
-  const enabled = opts.enabled === undefined ? input !== skipToken : opts.enabled;
+  const enabled = input !== skipToken && (opts.enabled ?? true);
 
   const subscribe = (inner: RpcSubscribeOptions<unknown, unknown>): (() => void) => {
     // `skipToken` has no input to send: never start a request. `enabled` is ignored, as in tRPC.
