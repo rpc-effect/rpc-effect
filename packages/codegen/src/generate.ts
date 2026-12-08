@@ -908,19 +908,23 @@ const objectSchema = (gen: ModuleGen, type: Type): string => {
     } else if (indexes.length > 0) {
       throw new Unmappable(`${checker.typeToString(type)} mixes properties and an index signature`);
     } else {
+      const undefinedTypeId = checker.getUndefinedType().id;
       const fields = properties.map((prop) => {
         const optional = (prop.flags & SymbolFlags.Optional) !== 0;
         const propType = checker.getTypeOfSymbol(prop);
         if (propType === undefined) throw new Unmappable(`property ${prop.name}`);
-        // `x?: T | null`: the `?` already allows `undefined`; keep `null` in the schema.
-        const value = optional
-          ? unionSchema(
-              gen,
-              membersOf(propType).filter((m) => (m.flags & TypeFlags.Undefined) === 0),
-            )
-          : toSchema(gen, propType);
         const key = /^[A-Za-z_$][\w$]*$/.test(prop.name) ? prop.name : JSON.stringify(prop.name);
-        return `${key}: ${optional ? `${S}.optional(${value})` : value}`;
+        if (!optional) return `${key}: ${toSchema(gen, propType)}`;
+        const members = membersOf(propType);
+        // Under `exactOptionalPropertyTypes`, an optional property without explicit `| undefined`
+        // carries the checker's synthetic missing-property type rather than the real `undefined`
+        // type (`checker.getUndefinedType()`). Only allow present `undefined` when real `undefined`
+        // is in the property's type.
+        const allowsUndefined = members.some((m) => m.id === undefinedTypeId);
+        const nonUndefined = members.filter((m) => (m.flags & TypeFlags.Undefined) === 0);
+        if (nonUndefined.length === 0) return `${key}: ${S}.optionalKey(${S}.Undefined)`;
+        const value = unionSchema(gen, nonUndefined);
+        return `${key}: ${S}.${allowsUndefined ? 'optional' : 'optionalKey'}(${value})`;
       });
       schema = `${S}.Struct({ ${fields.join(', ')} })`;
     }

@@ -21,7 +21,7 @@ export const AppRouter = __Router.withSchemas(__source_AppRouter, {
     tree: { output: __r3 },
     forest: { output: __Schema.mutable(__Schema.Array(__r3)) },
     thread: { output: __r5 },
-    archive: { output: __Schema.Struct({ archivedAt: __Schema.optional(__Schema.NullOr(__Schema.Date)), note: __Schema.Literal("it's \"quoted\"") }) },
+    archive: { output: __Schema.Struct({ archivedAt: __Schema.optionalKey(__Schema.NullOr(__Schema.Date)), note: __Schema.Literal("it's \"quoted\"") }) },
     stats: { output: __Schema.Struct({ total: __Schema.BigInt, tags: __Schema.ReadonlySet(__Schema.String), byAuthor: __Schema.ReadonlyMap(__Schema.String, __Schema.Number), counts: __Schema.Record(__Schema.String, __Schema.Number), latest: __Schema.UndefinedOr(__Schema.Date), titles: __Schema.mutable(__Schema.Array(__Schema.String)) }) },
   },
   admin: {
