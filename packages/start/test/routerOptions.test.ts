@@ -1,9 +1,12 @@
 // `hydration.routerOptions(queryClient)` with a mixed cache: the router's queries cross the
 // TanStack Router hand-off Schema-encoded, other queries keep their values for the router's own
 // serializer.
+import { query, Router } from '@rpc-effect/core';
+import { Handlers } from '@rpc-effect/server';
 import type { QueryClient } from '@tanstack/react-query';
+import { Effect, Schema } from 'effect';
 import { afterEach, describe, expect, test } from 'vite-plus/test';
-import { createServerClient, createStartHelpers } from '../src/index.js';
+import { createServerClient, createStartHelpers, createStartHydration } from '../src/index.js';
 import {
   appRouter,
   createdAt,
@@ -81,5 +84,60 @@ describe('hydration.routerOptions with non-rpc queries in the cache', () => {
     expect(browserQc.getQueryData(['external-counter'])).toBe(1n);
     expect(browserQc.getQueryData(['external-clock'])).toEqual(clock);
     expectRpcQueriesDecoded(helpers, browserQc);
+  });
+
+  test('infinite queries with bigint and Date cursors round-trip through Start routerOptions dehydration', async () => {
+    const startCursor = new Date('2026-04-05T06:07:08.000Z');
+    const cursorRouter = Router.make({
+      bigintFeed: query({
+        payload: { cursor: Schema.optional(Schema.BigInt) },
+        success: Schema.String,
+      }),
+      dateFeed: query({
+        payload: { cursor: Schema.optional(Schema.Date) },
+        success: Schema.String,
+      }),
+    });
+    const client = createServerClient(cursorRouter, {
+      handlers: Handlers.make(cursorRouter, {
+        bigintFeed: ({ cursor }) =>
+          Effect.succeed(cursor === undefined ? 'none' : cursor.toString()),
+        dateFeed: ({ cursor }) =>
+          Effect.succeed(cursor === undefined ? 'none' : cursor.toISOString()),
+      }),
+    });
+    clients.push(client);
+    const { rpc } = createStartHelpers(cursorRouter, { client });
+    const startHydration = createStartHydration(cursorRouter);
+
+    const serverQc = makeQueryClient();
+    await serverQc.fetchInfiniteQuery(
+      rpc(serverQc).bigintFeed.infiniteQueryOptions(
+        { cursor: 1n },
+        { getNextPageParam: () => null },
+      ),
+    );
+    await serverQc.fetchInfiniteQuery(
+      rpc(serverQc).dateFeed.infiniteQueryOptions(
+        { cursor: startCursor },
+        { getNextPageParam: () => null },
+      ),
+    );
+
+    const payload = structuredClone(startHydration.routerOptions(serverQc).dehydrate());
+    expect(payload.queryState).toContain('"1"');
+    expect(payload.queryState).toContain(startCursor.toISOString());
+
+    const browserQc = makeQueryClient();
+    startHydration.routerOptions(browserQc).hydrate(payload);
+
+    const bigintData = browserQc.getQueryData(rpc(browserQc).bigintFeed.infiniteQueryKey({}));
+    expect(bigintData?.pages).toEqual(['1']);
+    expect(bigintData?.pageParams).toEqual([1n]);
+
+    const dateData = browserQc.getQueryData(rpc(browserQc).dateFeed.infiniteQueryKey({}));
+    expect(dateData?.pages).toEqual([startCursor.toISOString()]);
+    expect(dateData?.pageParams[0]).toBeInstanceOf(Date);
+    expect(dateData?.pageParams).toEqual([startCursor]);
   });
 });

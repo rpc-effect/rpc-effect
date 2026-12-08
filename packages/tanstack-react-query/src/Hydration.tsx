@@ -5,8 +5,9 @@
  * TanStack's own `dehydrate` puts `Schema.Class` instances, `Date`s and `Schema.TaggedError`s into
  * the payload as-is, so they do not survive JSON. These helpers encode the router's queries with
  * the procedures' schemas (`Codecs.success` from `@rpc-effect/core`, per page for infinite
- * queries; errors as an `Exit`) and decode them back to instances on the client. Queries with
- * other keys pass through unchanged. `@rpc-effect/next` and `@rpc-effect/start` build on them.
+ * queries alongside cursor `pageParams` via the payload schema; errors as an `Exit`) and decode
+ * them back to instances on the client. Queries with other keys pass through unchanged.
+ * `@rpc-effect/next` and `@rpc-effect/start` build on them.
  *
  * @since 0.1.0
  */
@@ -169,14 +170,90 @@ const isInfiniteData = (value: unknown): value is InfiniteDataLike =>
   'pageParams' in value &&
   Array.isArray(value.pageParams);
 
+interface EncodedPageParamBox {
+  readonly cursor?: unknown;
+}
+
+type EncodedPageParam = null | EncodedPageParamBox;
+
+const isEncodedPageParamBox = (value: unknown): value is EncodedPageParamBox =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+interface PageParamCodec {
+  readonly encode: (param: unknown) => EncodedPageParam;
+  readonly decode: (encoded: unknown) => unknown;
+}
+
+const pageParamCodecs = new WeakMap<ProcedureInfo['rpc'], PageParamCodec>();
+
+const pageParamCodecOf = (rpc: ProcedureInfo['rpc']): PageParamCodec => {
+  let cached = pageParamCodecs.get(rpc);
+  if (cached !== undefined) return cached;
+  const schema = rpc.payloadSchema;
+  const cursorField =
+    'fields' in schema &&
+    typeof schema.fields === 'object' &&
+    schema.fields !== null &&
+    'cursor' in schema.fields
+      ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a schema with `fields.cursor` carries a `Schema.Struct` / `Schema.Class` field
+        (schema.fields as Schema.Struct.Fields)['cursor']
+      : undefined;
+
+  if (cursorField === undefined) {
+    cached = {
+      encode: (param) => (param === undefined ? {} : param === null ? null : { cursor: param }),
+      decode: (encoded) => {
+        if (encoded === null) return null;
+        if (!isEncodedPageParamBox(encoded)) throw new Error('expected encoded page param');
+        return 'cursor' in encoded ? encoded.cursor : undefined;
+      },
+    };
+  } else {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- erased to the untyped JSON codec of `{ cursor?: ... }`
+    const codec = Schema.toCodecJson(
+      Schema.Struct({ cursor: Schema.optionalKey(cursorField) }),
+    ) as unknown as Schema.Codec<EncodedPageParamBox>;
+    const encodeCursor = Schema.encodeUnknownSync(codec);
+    const decodeCursor = Schema.decodeUnknownSync(codec);
+    cached = {
+      encode: (param) => {
+        if (param === undefined) return {};
+        if (param === null) {
+          try {
+            return encodeCursor({ cursor: null });
+          } catch {
+            // Cursor schema rejects `null`: keep raw `null` outside the object box so optional
+            // schemas (whose JSON codec decodes `{ cursor: null }` as `undefined`) do not coerce it.
+            return null;
+          }
+        }
+        return encodeCursor({ cursor: param });
+      },
+      decode: (encoded) => {
+        if (encoded === null) return null;
+        if (!isEncodedPageParamBox(encoded)) throw new Error('expected encoded page param');
+        if (!('cursor' in encoded)) return undefined;
+        return decodeCursor(encoded).cursor;
+      },
+    };
+  }
+  pageParamCodecs.set(rpc, cached);
+  return cached;
+};
+
 const mapData = (
   type: EncodedMarker['type'],
   data: unknown,
-  f: (value: unknown) => unknown,
+  mapValue: (value: unknown) => unknown,
+  mapPageParam: (param: unknown) => unknown,
 ): unknown => {
-  if (type === 'query') return f(data);
+  if (type === 'query') return mapValue(data);
   if (!isInfiniteData(data)) throw new Error('expected infinite query data');
-  return { ...data, pages: data.pages.map(f) };
+  return {
+    ...data,
+    pages: data.pages.map(mapValue),
+    pageParams: data.pageParams.map(mapPageParam),
+  };
 };
 
 const encodeError = (
@@ -277,7 +354,9 @@ const ownership = (owner: Owner, queryKey: ReadonlyArray<unknown>): Ownership =>
  * - `router` is a `Router.make` router or a router service class (`Router.Input`); a service is
  *   normalised with `Router.from` (its `make` runs once per process) and typed as `Router.Of<X>`.
  * - Data of every query of the router is encoded with `Codecs.success(rpc)` (each page for
- *   infinite queries). Queries with other keys are dehydrated unchanged.
+ *   infinite queries, with `pageParams` encoded through the procedure's cursor payload schema so
+ *   structured cursors and `undefined`/`null` survive JSON). Queries with other keys are
+ *   dehydrated unchanged.
  * - Only queries with `options.keyPrefix` (default: none) belong to the router; effect-trpc
  *   queries of another prefix are left out (that router's own `dehydrate` encodes them).
  * - Unless `dehydrateErrors: false`, failed queries of the router are included: typed errors are
@@ -371,8 +450,16 @@ export const dehydrate = (
       ];
     }
     const { info, type } = found;
+    const pageParams = type === 'infinite' ? pageParamCodecOf(info.rpc) : undefined;
     const encode = (data: unknown): unknown =>
-      serializeData(mapData(type, data, (value) => Codecs.encodeSuccessSync(info.rpc, value)));
+      serializeData(
+        mapData(
+          type,
+          data,
+          (value) => Codecs.encodeSuccessSync(info.rpc, value),
+          (param) => (pageParams === undefined ? param : pageParams.encode(param)),
+        ),
+      );
     const { data, error } = query.state;
     // Included by a custom `shouldDehydrateQuery` although errors are not to be dehydrated.
     if (error !== null && !dehydrateErrors) return [];
@@ -434,9 +521,13 @@ const decodeState = (
     // Encoded by another router (or prefix): hydrated by that router's helpers, or fetched.
     if (found._tag !== 'owned') return [];
     const { info } = found;
+    const pageParams = marker.type === 'infinite' ? pageParamCodecOf(info.rpc) : undefined;
     const decode = (data: unknown): unknown =>
-      mapData(marker.type, deserializeData(data), (value) =>
-        Codecs.decodeSuccessSync(info.rpc, value),
+      mapData(
+        marker.type,
+        deserializeData(data),
+        (value) => Codecs.decodeSuccessSync(info.rpc, value),
+        (param) => (pageParams === undefined ? param : pageParams.decode(param)),
       );
     try {
       const { data, error } = plain.state;
