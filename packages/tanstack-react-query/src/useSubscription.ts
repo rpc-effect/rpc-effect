@@ -236,8 +236,11 @@ export const useSubscription = <TOutput, TError>(
     currentSubscriptionRef.current();
     currentSubscriptionRef.current = () => {};
     const updateState = updateStateRef.current;
-    updateState(() => initialState(enabled, reset));
-    if (!enabled) return;
+    // Read the latest options: a `reset` kept from an earlier render (`enabled` then, `skipToken`
+    // now) must not move a skipped subscription to `connecting`, which nothing would clear.
+    const isEnabled = optsRef.current.enabled;
+    updateState(() => initialState(isEnabled, reset));
+    if (!isEnabled) return;
     const unsubscribe = optsRef.current.subscribe({
       onStarted: () => {
         optsRef.current.onStarted?.();
