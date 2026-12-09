@@ -218,14 +218,20 @@ const httpClientLayer = (
   // never needed a response may not have done by the time it is disposed.
   const abortOnRelease = Layer.effect(FetchHttpClient.Fetch)(
     Effect.map(
-      // The open requests' controllers. A request leaves the set when its own signal aborts (Effect
-      // aborts it once the response is done). No `AbortSignal.any`: older browsers lack it.
+      // Each request's controller, held weakly. The listener on the request's own signal keeps a
+      // controller alive exactly as long as Effect keeps that request, so the set never retains a
+      // finished request; dead entries are pruned as requests come in. (No `AbortSignal.any`:
+      // older browsers lack it.)
       Effect.acquireRelease(
-        Effect.sync(() => ({ released: false, open: new Set<AbortController>() })),
+        Effect.sync(() => ({
+          released: false,
+          open: new Set<WeakRef<AbortController>>(),
+          prune: 64,
+        })),
         (state) =>
           Effect.sync(() => {
             state.released = true;
-            for (const controller of state.open) controller.abort();
+            for (const ref of state.open) ref.deref()?.abort();
             state.open.clear();
           }),
       ),
@@ -235,11 +241,17 @@ const httpClientLayer = (
           const signal = init?.signal ?? undefined;
           if (state.released || signal?.aborted === true) controller.abort(signal?.reason);
           else {
-            state.open.add(controller);
+            const ref = new WeakRef(controller);
+            state.open.add(ref);
+            if (state.open.size >= state.prune) {
+              for (const entry of state.open)
+                if (entry.deref() === undefined) state.open.delete(entry);
+              state.prune = Math.max(64, state.open.size * 2);
+            }
             signal?.addEventListener(
               'abort',
               () => {
-                state.open.delete(controller);
+                state.open.delete(ref);
                 controller.abort(signal.reason);
               },
               { once: true },

@@ -1326,6 +1326,12 @@ const asProcedure = (ctx: Ctx, node: Expression): ProcNode | undefined => {
   };
 };
 
+/** The explicit type arguments of a call (`<A, B>`), copied for the client module; `''` for none. */
+const typeArgumentsOf = (gen: ModuleGen, call: CallExpression): string =>
+  call.typeArguments === undefined || call.typeArguments.length === 0
+    ? ''
+    : `<${call.typeArguments.map((arg) => gen.refs.copy(arg)).join(', ')}>`;
+
 /** `query({...})` / `mutation(...)` / `subscription(...)` (with trailing steps). */
 const asLegacy = (ctx: Ctx, node: Expression): LegacyNode | undefined => {
   const { top, middlewares } = trailingSteps(node);
@@ -1580,7 +1586,7 @@ const emitModules = (
         // Called through the core import, not the callee as written: an alias may come from an
         // application barrel whose other exports must stay out of the client module.
         return (
-          `${client.refs.core(entry.constructorName)}(${entry.call.arguments.map((arg) => client.refs.copy(arg)).join(', ')})` +
+          `${client.refs.core(entry.constructorName)}${typeArgumentsOf(client, entry.call)}(${entry.call.arguments.map((arg) => client.refs.copy(arg)).join(', ')})` +
           entry.middlewares.map((m) => `.middleware(${client.refs.copy(m)})`).join('')
         );
       case 'record':

@@ -12,6 +12,11 @@ export const AppRouter = R.make({
     id === 1 ? Fx.succeed({ id, name: 'one' }) : Fx.fail(new Missing({ id })),
   ),
   version: q({ success: Schema.String }),
+  // explicit type arguments widen the success type; the client module keeps them
+  widened: q<typeof Schema.String, Schema.Union<[typeof Schema.String, typeof Schema.Finite]>>({
+    payload: Schema.String,
+    success: Schema.Union([Schema.String, Schema.Finite]),
+  }),
   nested: Core.Router.make({ ping: Proc.mutation(() => Fx.void) }),
 });
 

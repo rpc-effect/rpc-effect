@@ -41,6 +41,9 @@ describe('aliased and namespace imports', () => {
     // `q({...})` (`query as q`) is emitted through the core import, not the callee as written.
     expect(client).toContain('version: __query({ success: Schema.String })');
     expect(client).not.toContain('query as q');
+    expect(client).toContain(
+      'widened: __query<typeof Schema.String, Schema.Union<[typeof Schema.String, typeof Schema.Finite]>>(',
+    );
   });
 
   it('a factory named like an export is not read as that export', () => {
