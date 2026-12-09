@@ -166,6 +166,12 @@ describe('Router.withSchemas failure check (`defects`)', () => {
     Router.withSchemas(router, { load: { output: Post, error: PostNotFound, defects: [] } });
     // @ts-expect-error -- `PostNotFound` is a schema error now missing from `error`
     Router.withSchemas(router, { load: { output: Post, defects: ['DbDown'] } });
+    // Each error schema the overlay may install must cover the failures on its own.
+    const choose = Math.random() > 0.5;
+    Router.withSchemas(router, {
+      // @ts-expect-error -- `Gone` may be chosen and does not cover `PostNotFound`
+      load: { output: Post, error: choose ? PostNotFound : Gone, defects: ['DbDown'] },
+    });
     // A `_tag: string` failure has no literal tag to list: it is not checked.
     const loose = Router.make({
       x: Procedure.query(() => Effect.fail({ _tag: 'dynamic' })),

@@ -702,8 +702,22 @@ type Uncovered<Failures, Typed, Defects extends string> = Exclude<
 type ErrorAfter<S, Error extends Schema.Top> = S extends {
   readonly error: infer X extends Schema.Top;
 }
-  ? X['Type']
-  : Error['Type'];
+  ? X
+  : Error;
+
+/**
+ * The tags no possible error schema covers on its own: `cond ? A : B` is `A | B`, and each must
+ * cover the failures (with the middleware's errors and `defects`). One `Schema.Union([A, B])` is
+ * a single schema, checked as a whole.
+ */
+type UncoveredByEach<
+  Failures,
+  ErrorSchema,
+  Typed,
+  Defects extends string,
+> = ErrorSchema extends Schema.Top
+  ? Uncovered<Failures, ErrorSchema['Type'] | Typed, Defects>
+  : never;
 
 type FailureMessage<Path extends string, Tags extends string> = {
   readonly defects: `the error schema of '${Path}' does not cover what its handler fails with (${Tags}): the generated module is out of date, regenerate it (effect-trpc-codegen)`;
@@ -727,16 +741,22 @@ type FailureCheck<V, S, Path extends string> = S extends {
     ? IsUnknownOrAny<Failures> extends true
       ? unknown
       : [
-            Uncovered<
+            UncoveredByEach<
               Failures,
-              ErrorAfter<S, Error> | Middleware['error']['Type'],
+              ErrorAfter<S, Error>,
+              Middleware['error']['Type'],
               Defects[number]
             >,
           ] extends [never]
         ? unknown
         : FailureMessage<
             Path,
-            Uncovered<Failures, ErrorAfter<S, Error> | Middleware['error']['Type'], Defects[number]>
+            UncoveredByEach<
+              Failures,
+              ErrorAfter<S, Error>,
+              Middleware['error']['Type'],
+              Defects[number]
+            >
           >
     : unknown
   : unknown;

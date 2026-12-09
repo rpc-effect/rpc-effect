@@ -227,10 +227,15 @@ const packageNameOf = (dir: string): string | undefined => {
   const manifest = path.join(dir, 'package.json');
   let name: string | undefined;
   if (existsSync(manifest)) {
-    const parsed: unknown = JSON.parse(readFileSync(manifest, 'utf8'));
-    const value: unknown =
-      typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'name') : undefined;
-    name = typeof value === 'string' ? value : undefined;
+    // An unreadable or invalid manifest names no package: the symbol is then not a known export.
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(manifest, 'utf8'));
+      const value: unknown =
+        typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'name') : undefined;
+      name = typeof value === 'string' ? value : undefined;
+    } catch {
+      name = undefined;
+    }
   } else {
     const parent = path.dirname(dir);
     name = parent === dir ? undefined : packageNameOf(parent);
