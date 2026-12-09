@@ -437,7 +437,11 @@ class References {
     const end = expr.end;
     const renames: Array<readonly [number, number, string]> = [];
     /** The local name of a binding (`key`): its own, unless a different binding already has it. */
-    const bind = (key: string, identifier: Node & { readonly text: string }): string => {
+    const bind = (
+      key: string,
+      identifier: Node & { readonly text: string },
+      shorthand = false,
+    ): string => {
       let name = this.bindings.get(key);
       if (name === undefined) {
         const taken = new Set(this.bindings.values());
@@ -445,7 +449,16 @@ class References {
         for (let n = 2; taken.has(name); n++) name = `${identifier.text}_${n}`;
         this.bindings.set(key, name);
       }
-      if (name !== identifier.text) renames.push([identifier.getStart(sf), identifier.end, name]);
+      if (name !== identifier.text) {
+        renames.push([
+          identifier.getStart(sf),
+          identifier.end,
+          // `{ __proto__: x }` would set the prototype, not an own `__proto__` property.
+          shorthand
+            ? `${identifier.text === '__proto__' ? "['__proto__']" : identifier.text}: ${name}`
+            : name,
+        ]);
+      }
       return name;
     };
     const visit = (node: Node): void => {
@@ -457,6 +470,15 @@ class References {
         visit(node.initializer);
         return;
       }
+      if (isShorthandPropertyAssignment(node)) {
+        if (isIdentifier(node.name)) {
+          resolveIdentifier(node.name, checker.getShorthandAssignmentValueSymbol(node), true);
+        }
+        if (node.objectAssignmentInitializer !== undefined) {
+          visit(node.objectAssignmentInitializer);
+        }
+        return;
+      }
       if (isIdentifier(node)) {
         resolveIdentifier(node);
         return;
@@ -465,8 +487,12 @@ class References {
         visit(child);
       });
     };
-    const resolveIdentifier = (identifier: Node & { readonly text: string }): void => {
-      const symbol = checker.getSymbolAtLocation(identifier);
+    const resolveIdentifier = (
+      identifier: Node & { readonly text: string },
+      resolvedSymbol?: TsSymbol,
+      shorthand = false,
+    ): void => {
+      const symbol = resolvedSymbol ?? checker.getSymbolAtLocation(identifier);
       if (symbol === undefined) return;
       const decl = symbol.declarations[0]?.resolve(project);
       if (decl === undefined) return;
@@ -498,17 +524,23 @@ class References {
           throw new Unmappable(
             `${identifier.text} comes from the router module: move it to a module the client can import`,
           );
+        // One local per module namespace / default (whatever each module calls it): the import
+        // table holds one per module, so every use must share it.
         if (isNamespaceImport(decl))
-          this.namespaces.set(spec, bind(`${spec} * ${identifier.text}`, identifier));
+          this.namespaces.set(spec, bind(`${spec} *`, identifier, shorthand));
         else if (isImportClause(decl))
-          this.defaults.set(spec, bind(`${spec} default ${identifier.text}`, identifier));
+          this.defaults.set(spec, bind(`${spec} default`, identifier, shorthand));
         else {
           const imported =
             decl.propertyName !== undefined &&
             (isIdentifier(decl.propertyName) || isStringLiteral(decl.propertyName))
               ? decl.propertyName.text
               : decl.name.text;
-          this.add(spec, imported, bind(`${spec} {${imported}} ${identifier.text}`, identifier));
+          this.add(
+            spec,
+            imported,
+            bind(`${spec} {${imported}} ${identifier.text}`, identifier, shorthand),
+          );
         }
         return;
       }
@@ -517,7 +549,7 @@ class References {
         isVariableStatement(decl.parent.parent) &&
         decl.initializer !== undefined
       ) {
-        const name = bind(`${declSf.fileName}:${decl.pos}`, identifier);
+        const name = bind(`${declSf.fileName}:${decl.pos}`, identifier, shorthand);
         if (this.copied.has(name)) return;
         this.copied.set(name, { pos: decl.pos, text: '' }); // reserve (cycles)
         const text = this.copy(decl.initializer);
