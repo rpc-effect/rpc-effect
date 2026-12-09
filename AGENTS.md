@@ -22,7 +22,6 @@ Always run commands through the project-local Vite+ CLI from the repository root
 | test everything                                     | `pnpm exec vp run -r test`                   |
 | build all packages                                  | `pnpm exec vp run -r build`                  |
 | JSDoc contract + type-check examples (after build)  | `node scripts/verify-jsdoc.mjs [<name>...]`  |
-| add a changeset for package changes                 | `pnpm changeset`                             |
 
 Build the workspace before checks on a fresh checkout: package exports resolve through `dist/`.
 `pnpm ready` runs the full CI sequence with the build first.
@@ -82,9 +81,37 @@ When unsure, grep `node_modules/effect/dist/**/*.d.ts` — do not trust memory o
 - Do not edit `package.json`, `tsconfig.json` or `vite.config.ts` of a package you are implementing
   unless you own the toolchain; report needed changes instead.
 
+## Changesets
+
+Every PR that changes what users of a published package get ships a changeset: behaviour, public
+API or types, JSDoc, peer or runtime dependency ranges. Published packages are `packages/*` except
+`e2e` (the ignore list is in `.changeset/config.json`). Tests, internal refactors with no observable
+effect, `site/`, `examples/`, CI and root tooling need none.
+
+`pnpm changeset` is interactive, so write the file yourself as `.changeset/<kebab-summary>.md`:
+
+```md
+---
+'@rpc-effect/codegen': patch
+'@rpc-effect/client': patch
+---
+
+Handle recursive collection aliases (`type Tree = ReadonlyArray<Tree>`) without overflowing the stack.
+```
+
+- List every package whose published output changes. Dependents get an automatic patch bump that
+  only says "updated dependencies"; list one yourself when its own behaviour changes.
+- Bump: packages are `0.x`, so `minor` for a breaking change and `patch` for everything else. A
+  `major` (1.0) bump is the maintainer's call.
+- The body lands verbatim in `CHANGELOG.md`: one or two sentences, present tense, describing the
+  effect a package user sees, with code in backticks.
+- One changeset per logical change. When the PR already has one, edit it as the change evolves.
+- Check: `pnpm changeset status --verbose` shows your file under each package it should bump.
+
 ## Review checklist
 
 - [ ] Verification scope selected and commands passed per the verification skill.
 - [ ] Changed API documented in JSDoc and the package README, including `## For AI agents`.
 - [ ] `test/PARITY.md` updated and `docs/trpc-test-parity.md` synced/verified (`node scripts/sync-parity-table.mjs && node scripts/verify-parity-table.mjs`) when adding or changing ported tRPC coverage.
+- [ ] Changeset added for user-facing package changes, or the handback says why none is needed.
 - [ ] Handback states what changed, commands run, and any failures or checks not run.
