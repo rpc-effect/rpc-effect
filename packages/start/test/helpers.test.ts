@@ -115,7 +115,7 @@ describe('createStartHelpers', () => {
     const data = browserQc.getQueryData(rpc(browserQc).post.list.infiniteQueryKey({ limit: 1 }));
     expect(data?.pages).toHaveLength(2);
     expect(data?.pages.map((page) => page.items[0]?.shout())).toEqual(['HELLO WORLD!', 'POST 2!']);
-    expect(data?.pageParams).toEqual([null, 1]);
+    expect(data?.pageParams).toEqual([undefined, 1]);
   });
 
   test('keyPrefix prefixes every query key', async () => {

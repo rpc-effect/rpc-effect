@@ -4,9 +4,10 @@
 import { createClient, localLink } from '@rpc-effect/client';
 import { query, Router, RpcDefect } from '@rpc-effect/core';
 import { Handlers } from '@rpc-effect/server';
+import { testServerAndClient } from '@rpc-effect/test-utils';
 import { QueryClientProvider, useQuery, type DehydratedState } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react';
-import { Effect, Schema } from 'effect';
+import { Effect, Option, Schema } from 'effect';
 import * as React from 'react';
 import { assert, describe, expect, test } from 'vite-plus/test';
 import {
@@ -73,14 +74,14 @@ describe('dehydrate', () => {
     });
     const boom = keyOf(state, 'boom');
     expect(boom?.state.error).toMatchObject({ _tag: '@rpc-effect/RpcDefect', message: 'kaboom' });
-    // infinite queries: every page is encoded
+    // infinite queries: every page and pageParam is encoded
     const list = keyOf(state, 'list');
     expect(list?.state.data).toMatchObject({
       pages: [
         { items: [{ title: 'Hello world', createdAt: '2026-01-02T03:04:05.000Z' }], nextCursor: 1 },
         { items: [{ title: 'Post 2' }], nextCursor: 2 },
       ],
-      pageParams: [undefined, 1],
+      pageParams: [{}, { cursor: 1 }],
     });
     // unknown keys pass through unchanged
     expect(keyOf(state, 'todos')?.state.data).toBe(todos);
@@ -143,9 +144,11 @@ describe('hydrate', () => {
       ).toBe(error);
       expect(queryClient.getQueryState(rpc.boom.queryKey())?.error).toBeInstanceOf(RpcDefect);
 
-      const pages = queryClient.getQueryData(rpc.post.list.infiniteQueryKey({}))?.pages;
+      const listData = queryClient.getQueryData(rpc.post.list.infiniteQueryKey({}));
+      const pages = listData?.pages;
       expect(pages?.map((page) => page.items[0]?.shout())).toEqual(['HELLO WORLD!', 'POST 2!']);
       expect(pages?.[0]?.items[0]?.createdAt).toBeInstanceOf(Date);
+      expect(listData?.pageParams).toEqual([undefined, 1]);
 
       // unknown keys are hydrated untouched (here: whatever JSON made of them)
       expect(queryClient.getQueryData(['todos'])).toEqual({ at: todosDate.toISOString() });
@@ -286,5 +289,308 @@ describe('hydrate', () => {
       queryClient.getQueryData([['post', 'byId'], { input: { id: 1 }, type: 'query' }]),
     ).toBeUndefined();
     expect(queryClient.getQueryData(['todos'])).toBeDefined();
+  });
+
+  test('infinite query pageParams: encodes and restores bigint, Date, undefined, null and string cursors including HTTP refetch', async () => {
+    const firstDate = new Date('2026-01-02T03:04:05.000Z');
+    const secondDate = new Date('2026-02-03T04:05:06.000Z');
+    const cursorRouter = Router.make({
+      bigintFeed: query({
+        payload: { cursor: Schema.optional(Schema.BigInt) },
+        success: Schema.Struct({ label: Schema.String, next: Schema.NullOr(Schema.BigInt) }),
+      }),
+      nullableBigintFeed: query({
+        payload: { cursor: Schema.optional(Schema.NullOr(Schema.BigInt)) },
+        success: Schema.Struct({ label: Schema.String, next: Schema.NullOr(Schema.BigInt) }),
+      }),
+      dateFeed: query({
+        payload: { cursor: Schema.optional(Schema.Date) },
+        success: Schema.Struct({ label: Schema.String, next: Schema.NullOr(Schema.Date) }),
+      }),
+      stringFeed: query({
+        payload: { cursor: Schema.optional(Schema.String) },
+        success: Schema.Struct({ label: Schema.String, next: Schema.NullOr(Schema.String) }),
+      }),
+    });
+
+    const seenDateCursors: Array<Date | undefined> = [];
+    const seenBigintCursors: Array<bigint | undefined> = [];
+    const cursorHandlers = Handlers.make(cursorRouter, {
+      bigintFeed: ({ cursor }) =>
+        Effect.sync(() => {
+          seenBigintCursors.push(cursor);
+          if (cursor === undefined) return { label: 'absent', next: 1n };
+          return { label: `n:${cursor.toString()}`, next: cursor === 1n ? 2n : null };
+        }),
+      nullableBigintFeed: ({ cursor }) =>
+        Effect.succeed({
+          label: cursor === null ? 'null' : cursor === undefined ? 'undef' : cursor.toString(),
+          next: cursor === null ? 10n : null,
+        }),
+      dateFeed: ({ cursor }) =>
+        Effect.sync(() => {
+          seenDateCursors.push(cursor);
+          if (cursor === undefined) return { label: 'init', next: firstDate };
+          expect(cursor).toBeInstanceOf(Date);
+          return {
+            label: cursor.toISOString(),
+            next: cursor.getTime() === firstDate.getTime() ? secondDate : null,
+          };
+        }),
+      stringFeed: ({ cursor }) =>
+        Effect.succeed({ label: cursor ?? 'start', next: cursor === undefined ? 'p2' : null }),
+    });
+
+    await using env = await testServerAndClient(cursorRouter, { handlers: cursorHandlers });
+    const cursorHelpers = createHydrationHelpers(cursorRouter);
+    const serverQc = makeQueryClient();
+    const serverRpc = createRpcOptionsProxy({ client: env.client, queryClient: serverQc });
+
+    const bigintExplicit = serverRpc.bigintFeed.infiniteQueryOptions(
+      { cursor: 1n },
+      { getNextPageParam: (p) => p.next },
+    );
+    const nullableBigint = serverRpc.nullableBigintFeed.infiniteQueryOptions(
+      {},
+      { initialCursor: null, getNextPageParam: (p) => p.next },
+    );
+    const dateOpts = serverRpc.dateFeed.infiniteQueryOptions(
+      { cursor: firstDate },
+      { getNextPageParam: (p) => p.next },
+    );
+    const stringOpts = serverRpc.stringFeed.infiniteQueryOptions(
+      {},
+      { getNextPageParam: (p) => p.next },
+    );
+
+    await serverQc.fetchInfiniteQuery({ ...bigintExplicit, pages: 2 });
+    await serverQc.fetchInfiniteQuery({ ...nullableBigint, pages: 2 });
+    await serverQc.fetchInfiniteQuery({ ...dateOpts, pages: 2 });
+    await serverQc.fetchInfiniteQuery({ ...stringOpts, pages: 2 });
+
+    // JSON.stringify must succeed (no BigInt TypeError) and preserve undefined vs null.
+    const serialized = JSON.stringify(cursorHelpers.dehydrate(serverQc));
+    const wire: DehydratedState = JSON.parse(serialized);
+
+    const browserQc = makeQueryClient();
+    const browserRpc = createRpcOptionsProxy({ client: env.client, queryClient: browserQc });
+    cursorHelpers.hydrate(browserQc, wire);
+
+    const bigintData = browserQc.getQueryData(browserRpc.bigintFeed.infiniteQueryKey({}));
+    expect(bigintData?.pageParams).toEqual([1n, 2n]);
+    expect(bigintData?.pages.map((p) => p.label)).toEqual(['n:1', 'n:2']);
+
+    const nullableData = browserQc.getQueryData(browserRpc.nullableBigintFeed.infiniteQueryKey({}));
+    expect(nullableData?.pageParams).toEqual([null, 10n]);
+    expect(nullableData?.pages.map((p) => p.label)).toEqual(['null', '10']);
+
+    const dateData = browserQc.getQueryData(browserRpc.dateFeed.infiniteQueryKey({}));
+    expect(dateData?.pageParams[0]).toBeInstanceOf(Date);
+    expect(dateData?.pageParams[1]).toBeInstanceOf(Date);
+    expect(dateData?.pageParams).toEqual([firstDate, secondDate]);
+
+    const stringData = browserQc.getQueryData(browserRpc.stringFeed.infiniteQueryKey({}));
+    expect(stringData?.pageParams).toEqual([undefined, 'p2']);
+
+    // HTTP-backed refetch after hydration sends decoded Date and bigint cursors cleanly.
+    seenDateCursors.length = 0;
+    seenBigintCursors.length = 0;
+    const refetchedDate = await browserQc.fetchInfiniteQuery({
+      ...browserRpc.dateFeed.infiniteQueryOptions(
+        { cursor: firstDate },
+        { getNextPageParam: (p) => p.next },
+      ),
+      staleTime: 0,
+    });
+    expect(refetchedDate.pageParams).toEqual([firstDate, secondDate]);
+    expect(seenDateCursors).toEqual([firstDate, secondDate]);
+
+    const refetchedBigint = await browserQc.fetchInfiniteQuery({
+      ...browserRpc.bigintFeed.infiniteQueryOptions(
+        { cursor: 1n },
+        { getNextPageParam: (p) => p.next },
+      ),
+      staleTime: 0,
+    });
+    expect(refetchedBigint.pageParams).toEqual([1n, 2n]);
+    expect(seenBigintCursors).toEqual([1n, 2n]);
+
+    // Absent initial cursor on a BigInt-cursor query survives JSON as undefined (not null) and refetches.
+    const absentServerQc = makeQueryClient();
+    const absentServerRpc = createRpcOptionsProxy({
+      client: env.client,
+      queryClient: absentServerQc,
+    });
+    await absentServerQc.fetchInfiniteQuery({
+      ...absentServerRpc.bigintFeed.infiniteQueryOptions({}, { getNextPageParam: (p) => p.next }),
+      pages: 2,
+    });
+    const absentWire: DehydratedState = JSON.parse(
+      JSON.stringify(cursorHelpers.dehydrate(absentServerQc)),
+    );
+    const absentBrowserQc = makeQueryClient();
+    const absentBrowserRpc = createRpcOptionsProxy({
+      client: env.client,
+      queryClient: absentBrowserQc,
+    });
+    cursorHelpers.hydrate(absentBrowserQc, absentWire);
+    expect(
+      absentBrowserQc.getQueryData(absentBrowserRpc.bigintFeed.infiniteQueryKey({}))?.pageParams,
+    ).toEqual([undefined, 1n]);
+
+    seenBigintCursors.length = 0;
+    await absentBrowserQc.fetchInfiniteQuery({
+      ...absentBrowserRpc.bigintFeed.infiniteQueryOptions({}, { getNextPageParam: (p) => p.next }),
+      staleTime: 0,
+    });
+    expect(seenBigintCursors).toEqual([undefined, 1n]);
+
+    serverQc.clear();
+    browserQc.clear();
+    absentServerQc.clear();
+    absentBrowserQc.clear();
+  });
+
+  test('infinite query hydration accepts a class cursor kept as its constructor input', () => {
+    class Cur extends Schema.Class<Cur>('Cur')({ id: Schema.String }) {}
+    const classRouter = Router.make({
+      byCursor: query({
+        payload: { cursor: Schema.optional(Cur) },
+        success: Schema.Struct({ label: Schema.String }),
+      }),
+    });
+    const classHelpers = createHydrationHelpers(classRouter);
+    const serverQc = makeQueryClient();
+    const browserQc = makeQueryClient();
+    const key = [['byCursor'], { type: 'infinite' }] as const;
+
+    // The RPC client constructs `Cur` for the request; the cached page param stays the plain input.
+    serverQc.setQueryData(key, {
+      pages: [{ label: 'first' }, { label: 'second' }],
+      pageParams: [undefined, { id: 'a' }],
+    });
+
+    const wire: DehydratedState = JSON.parse(JSON.stringify(classHelpers.dehydrate(serverQc)));
+    classHelpers.hydrate(browserQc, wire);
+
+    const pageParams = browserQc.getQueryData<{ pageParams: ReadonlyArray<unknown> }>(
+      key,
+    )?.pageParams;
+    expect(pageParams?.[0]).toBeUndefined();
+    expect(pageParams?.[1]).toBeInstanceOf(Cur);
+    expect(pageParams?.[1]).toMatchObject({ id: 'a' });
+
+    serverQc.clear();
+    browserQc.clear();
+  });
+
+  test('infinite query dehydration omits a query whose cursor codec cannot be built, not the whole state', async () => {
+    const symbolRouter = Router.make({
+      symbolCursor: query({
+        payload: {
+          cursor: Schema.optional(Schema.Struct({ [Symbol.for('token')]: Schema.String })),
+        },
+        success: Schema.String,
+      }),
+      plain: query({ success: Schema.String }),
+    });
+    const symbolHelpers = createHydrationHelpers(symbolRouter);
+    const serverQc = makeQueryClient();
+    const infiniteKey = [['symbolCursor'], { type: 'infinite' }] as const;
+    const plainKey = [['plain'], { type: 'query' }] as const;
+    serverQc.setQueryData(infiniteKey, { pages: ['ok'], pageParams: [undefined] });
+    serverQc.setQueryData(plainKey, 'kept');
+    // A pending prefetch is omitted too, not handed over with a promise that rejects later.
+    const pendingKey = [['symbolCursor'], { input: {}, type: 'infinite' }] as const;
+    void serverQc.prefetchInfiniteQuery({
+      queryKey: pendingKey,
+      queryFn: () => new Promise<string>(() => {}),
+      initialPageParam: undefined,
+    });
+
+    // A failure without data has no page params: its error is still dehydrated.
+    const failedKey = [['symbolCursor'], { input: { failed: true }, type: 'infinite' }] as const;
+    await serverQc.prefetchInfiniteQuery({
+      queryKey: failedKey,
+      queryFn: () => Promise.reject(new RpcDefect({ message: 'down', cause: undefined })),
+      initialPageParam: undefined,
+      retry: false,
+    });
+
+    const state = symbolHelpers.dehydrate(serverQc, { shouldDehydrateQuery: () => true });
+
+    expect(state.queries.map((dehydrated) => dehydrated.queryKey)).toEqual(
+      expect.arrayContaining([plainKey, failedKey]),
+    );
+    expect(state.queries).toHaveLength(2);
+    serverQc.clear();
+  });
+
+  test('infinite query hydration keeps an absent page param distinct from a cursor encoded as a missing key', () => {
+    const keyRouter = Router.make({
+      optionKey: query({
+        payload: { cursor: Schema.OptionFromOptionalKey(Schema.String) },
+        success: Schema.Struct({ label: Schema.String }),
+      }),
+    });
+    const keyHelpers = createHydrationHelpers(keyRouter);
+    const serverQc = makeQueryClient();
+    const browserQc = makeQueryClient();
+    const key = [['optionKey'], { type: 'infinite' }] as const;
+
+    serverQc.setQueryData(key, {
+      pages: [{ label: 'absent' }, { label: 'none' }, { label: 'some' }],
+      pageParams: [undefined, Option.none(), Option.some('p3')],
+    });
+
+    const wire: DehydratedState = JSON.parse(JSON.stringify(keyHelpers.dehydrate(serverQc)));
+    keyHelpers.hydrate(browserQc, wire);
+
+    expect(browserQc.getQueryData<{ pageParams: ReadonlyArray<unknown> }>(key)?.pageParams).toEqual(
+      [undefined, Option.none(), Option.some('p3')],
+    );
+
+    serverQc.clear();
+    browserQc.clear();
+  });
+
+  test('infinite query hydration keeps raw null distinct from schema-encoded null', () => {
+    const nullRouter = Router.make({
+      optionalString: query({
+        payload: { cursor: Schema.optional(Schema.String) },
+        success: Schema.Struct({ label: Schema.String }),
+      }),
+      optionCursor: query({
+        payload: { cursor: Schema.OptionFromNullOr(Schema.String) },
+        success: Schema.Struct({ label: Schema.String }),
+      }),
+    });
+    const nullHelpers = createHydrationHelpers(nullRouter);
+    const serverQc = makeQueryClient();
+    const browserQc = makeQueryClient();
+    const optionalKey = [['optionalString'], { type: 'infinite' }] as const;
+    const optionKey = [['optionCursor'], { type: 'infinite' }] as const;
+
+    serverQc.setQueryData(optionalKey, {
+      pages: [{ label: 'first' }, { label: 'second' }],
+      pageParams: [null, 'p2'],
+    });
+    serverQc.setQueryData(optionKey, {
+      pages: [{ label: 'none' }, { label: 'some' }],
+      pageParams: [Option.none(), Option.some('p2')],
+    });
+
+    const wire: DehydratedState = JSON.parse(JSON.stringify(nullHelpers.dehydrate(serverQc)));
+    nullHelpers.hydrate(browserQc, wire);
+
+    expect(
+      browserQc.getQueryData<{ pageParams: ReadonlyArray<unknown> }>(optionalKey)?.pageParams,
+    ).toEqual([null, 'p2']);
+    expect(
+      browserQc.getQueryData<{ pageParams: ReadonlyArray<unknown> }>(optionKey)?.pageParams,
+    ).toEqual([Option.none(), Option.some('p2')]);
+
+    serverQc.clear();
+    browserQc.clear();
   });
 });
