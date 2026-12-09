@@ -214,7 +214,16 @@ describe('Procedure builder types', () => {
   it('defaults are Void / Void / Never', () => {
     const bare = Procedure.query(() => Effect.void);
     expectTypeOf(bare).toEqualTypeOf<
-      ProcedureWithHandler<'query', Schema.Void, Schema.Void, Schema.Never, never, never, never>
+      ProcedureWithHandler<
+        'query',
+        Schema.Void,
+        Schema.Void,
+        Schema.Never,
+        never,
+        never,
+        never,
+        never // the handler's recorded failures (inference mode)
+      >
     >();
     const legacy = query();
     expectTypeOf<
@@ -300,7 +309,8 @@ describe('inference mode (no `.output`)', () => {
       Effect.succeed(new Post({ id, title: 't', createdAt: new Date(0) })),
     );
     expectTypeOf<inferOutput<typeof byIdInferred>>().toEqualTypeOf<Post>();
-    expectTypeOf(byIdInferred.successSchema).toEqualTypeOf<Schema.declare<Post>>();
+    expectTypeOf(byIdInferred.successSchema).toEqualTypeOf<Procedure.InferredOutput<Post>>();
+    expectTypeOf(byIdInferred.successSchema).toExtend<Schema.declare<Post>>();
     const shape = Procedure.query(() => Effect.succeed({ items: [post], next: null }));
     expectTypeOf<inferOutput<typeof shape>>().toEqualTypeOf<{ items: Post[]; next: null }>();
     const feed = Procedure.subscription(() => Stream.make(post));

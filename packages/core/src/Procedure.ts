@@ -242,7 +242,8 @@ export declare namespace ProcedureDef {
       infer E,
       infer Mw,
       infer Rq,
-      infer HandlerR
+      infer HandlerR,
+      infer Failures
     >
       ? ProcedureWithHandler<
           K,
@@ -251,7 +252,8 @@ export declare namespace ProcedureDef {
           E,
           Mw | M,
           RpcMiddleware.ApplyServices<M['Identifier'], Rq>,
-          HandlerR
+          HandlerR,
+          Failures
         >
       : D extends ProcedureDef<infer K, infer P, infer S, infer E, infer Mw, infer Rq>
         ? ProcedureDef<K, P, S, E, Mw | M, RpcMiddleware.ApplyServices<M['Identifier'], Rq>>

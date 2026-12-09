@@ -6,11 +6,11 @@ import { Router as __Router } from '@rpc-effect/core';
 import { Schema as __Schema } from 'effect';
 
 export const PostRouter = __Router.withSchemas(__source_PostRouter, {
-  byId: { output: __i0, error: __i1 },
+  byId: { output: __i0, error: __i1, defects: [] },
 });
 export const AppRouter = __Router.withSchemas(__source_AppRouter, {
-  count: { output: __Schema.Number },
+  count: { output: __Schema.Number, defects: [] },
   post: {
-    byId: { output: __i0, error: __i1 },
+    byId: { output: __i0, error: __i1, defects: [] },
   },
 });

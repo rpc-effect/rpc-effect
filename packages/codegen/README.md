@@ -119,8 +119,10 @@ to that procedure.
 **Use this package when**
 
 - a router is written with the `Procedure` builder **without** `.output(...)` / `.error(...)` and
-  must be served or called (without the generated schemas a handler value dies with a defect
-  naming the fix, and every failure is a defect);
+  must be served or called (without the generated schemas `Handlers.fromService` /
+  `Handlers.fromProcedures` reject it at compile time, naming each procedure with no output
+  schema; if forced, a handler value dies with a defect naming the fix and every failure is a
+  defect);
 - you want handler code and server-only imports out of client bundles: give clients
   `router.client.gen.ts`.
 
@@ -168,6 +170,20 @@ Do not use it for routers whose procedures all have `.output(...)` (nothing to i
   later one is renamed `Input_2` in the client module.
 - `__contract_<Router>` in the client module is a compile error (`router.client.gen.ts is out of
   date: run effect-trpc-codegen`) when the client contract no longer matches the server router.
+- `router.gen.ts` itself is a compile error when a handler no longer returns what its generated
+  `output` schema accepts (`the output schema of '<path>' does not accept what its handler
+  returns`): `Router.withSchemas` checks each inferred output against the handler's type. Each
+  entry also lists the `_tag`s it left untyped (`defects: ["DbError"]`, `defects: []` for none),
+  so a handler that starts failing with anything tagged that is not in `error`, its middleware's
+  errors or `defects` is a compile error too (`the error schema of '<path>' does not cover what
+  its handler fails with (Forbidden)`). Untagged failures (a raw `Error`) are not checked; they
+  are always defects.
+- `Procedure`, `Router`, `query` / `mutation` / `subscription` and `Effect` are recognised by
+  symbol: aliased imports (`import { Procedure as Proc }`) and namespace imports
+  (`Core.Procedure`) work.
+- The command prints a `note:` for every failure type that is not a schema class (`'post.create'
+  can fail with DbError, not a Schema error: clients receive it as RpcDefect`); the API returns
+  them as `ProcedureReport.defects`.
 - Errors declared by a procedure's middleware (or a nested router's `.middleware(...)`) are not
   repeated in the inferred error.
 - A trailing `.annotate(key, value)` (or `.middleware(...)`) after a procedure, and `.annotate`
@@ -185,7 +201,11 @@ Do not use it for routers whose procedures all have `.output(...)` (nothing to i
 
 - Declaring a schema class or middleware tag **in the router module**: fine for the server, an
   error for the client module (`move it to a module the client can import`).
-- Serving `router.ts` instead of `router.gen.ts`: inferred procedures have no output schema there.
+- Serving `router.ts` instead of `router.gen.ts`: inferred procedures have no output schema there
+  (`Handlers.fromService` / `fromProcedures` report `procedure '<path>' has no output schema`).
+- Relying on types alone for freshness: they catch changed outputs and tagged failures, not a
+  stale file that still type-checks (an error that is no longer thrown, generator upgrades). Run
+  `effect-trpc-codegen --check` in CI.
 - Passing a router service whose `make` reads services to `createClient` / `toWebHandler` /
   `createCaller` (compile error; a runtime error naming the fix if cast away): pass
   `router.client.gen.ts` there and serve the class from `router.gen.ts` with `Handlers.fromService`.
@@ -197,8 +217,9 @@ Do not use it for routers whose procedures all have `.output(...)` (nothing to i
 - A mutable `Map` / `Set` inside a recursive type (`type M = Map<string, M>`): Effect has no
   schema that decodes to a mutable `Map` / `Set`, so the hoisted `Codec<M>` cannot type-check.
   Reported as `contains a Map, which decodes as ReadonlyMap`; use `ReadonlyMap` / `ReadonlySet`.
-- Building router records dynamically (spreads, function calls): the generator reads the router
-  statically and reports `cannot read this router entry statically`.
+- Building router records dynamically (spreads, function calls, a local `const P = Procedure`):
+  the generator reads the router statically and reports `cannot read this router entry
+  statically`. Import aliases are fine.
 - A schema class its package does not export from any import path (an internal module of a
   dependency): reported as `is not exported by its package`; export it or import it in the router.
 - Registering the unplugin with Turbopack: Turbopack ignores plugins; use the `/loader` in

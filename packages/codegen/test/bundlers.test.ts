@@ -132,7 +132,7 @@ describe('Vite', () => {
       server.watcher.emit('change', router);
       await expect
         .poll(() => readFileSync(gen, 'utf8'), { timeout: 10_000, interval: 100 })
-        .toContain('health: { output: __Schema.Number }');
+        .toContain('health: { output: __Schema.Number, defects: [] }');
     } finally {
       await server.close();
     }

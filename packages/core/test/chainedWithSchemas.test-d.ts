@@ -7,12 +7,15 @@ import type { inferError, inferOutput } from '../src/index.js';
 
 class Missing extends Schema.TaggedError<Missing>()('Missing', {}) {}
 
+/** Typed to succeed with a string (so a `String` output fits) and always fails. */
+const missing = (): Effect.Effect<string, Missing> => Effect.fail(new Missing());
+
 const procedures = {
   a: Procedure.query(() => Effect.succeed('first')),
   b: Procedure.query(() => Effect.succeed(2)),
   nested: {
     c: Procedure.query(() => Effect.succeed(true)),
-    d: Procedure.query(() => Effect.fail(new Missing())),
+    d: Procedure.query(missing),
   },
 };
 

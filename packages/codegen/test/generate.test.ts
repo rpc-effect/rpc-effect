@@ -209,7 +209,7 @@ describe('router services whose make is Effect.gen', () => {
     expect(client).not.toContain('yield*');
     const server = readOut('router.gen.ts');
     expect(server).toContain(
-      'export const PostRouter = __Router.withSchemas(__source_PostRouter, {\n  byId: { output: __i0, error: __i1 },\n});',
+      'export const PostRouter = __Router.withSchemas(__source_PostRouter, {\n  byId: { output: __i0, error: __i1, defects: [] },\n});',
     );
   });
 

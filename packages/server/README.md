@@ -201,6 +201,8 @@ for auth see [Middleware and auth context](#middleware-and-auth-context).
 - Don't use Effect v3 APIs (`Context.Tag`, `@effect/rpc`, `@effect/platform`) → `Context.Service`, `effect/rpc`, `effect/http`.
 - Don't import `serve` / `runServer` from `@rpc-effect/server` → import from `@rpc-effect/server/node`.
 - Don't forget `dispose()` on `toWebHandler`, `createCaller` and `runServer` results in tests → use `try/finally` or `await using`.
+- Don't serve the authored router of an inferred (`.output`-less) builder router → `Handlers.fromService` / `fromProcedures` report `procedure '<path>' has no output schema`; serve `router.gen.ts` from `@rpc-effect/codegen`.
+- Don't return a data-first `Effect.catchTag(effect, tag, f)` inline as a `Handlers.make` handler body → Effect infers its unused `orElse` services from the contextual return type (`any`), so the layer requires `Handlers.ServicesLostToAny<'<path>'>` and providing it fails to compile, naming the handler; write `effect.pipe(Effect.catchTag(tag, f))`. `Handlers.flat` reports it the same way.
 - Don't pass a router with `query({...})` definitions to `Handlers.fromService` / `fromProcedures` (compile error `procedure '<path>' has no handler ...`; if forced, `fromProcedures` throws and `fromService` dies when its layer is built) → build them with `Procedure`, or implement the router with `Handlers.make`.
 - Don't write `Caller<typeof AppRouter>` for a router service → `Caller<Router.Of<typeof AppRouter>>` (functions take the class directly; type helpers take a router type).
 - Don't pass a router service whose `make` reads services (`yield* AppConfig`) to `toWebHandler`, `serve`, `createCaller` or `Handlers.make` → it is a compile error (a runtime error naming the fix if cast away); pass the contract (`router.client.gen.ts`) and give the class to `Handlers.fromService`.
@@ -404,6 +406,12 @@ there is no handler record to write:
   functions reject it at compile time (TypeScript reports a missing property named
   `procedure '<path>' has no handler ...`). If forced with a cast, both name every such path:
   `fromProcedures` throws, `fromService` dies when its layer is built. Implement routers that mix both styles with `Handlers.make`.
+- A builder procedure without `.output(...)` whose handler returns a value has no runtime output
+  schema (its type is inferred, see `@rpc-effect/codegen`). Both functions reject it at compile
+  time with a property named `procedure '<path>' has no output schema …`: serve the
+  `router.gen.ts` router the generator writes, or add `.output(schema)`. Void and failure-only
+  handlers need no schema and are accepted. `Handlers.make` / `flat` reject such a router the same
+  way (`Handlers.RequireOutputSchemas`): its wire codec could not encode the values either.
 - Adapters take the class too when its `make` (and every nested service's `make`) is synchronous,
   reads no services and cannot fail (a `RouterService.Pure`): `toWebHandler`, `layerHttp`,
   `createCaller`, `serve` / `runServer` and `Handlers.make` / `flat` / `of` accept `AppRouter`

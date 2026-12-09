@@ -11,10 +11,11 @@ import type { Database } from './router-service';
 // router.gen.ts (server): a lazy router service with the inferred schemas. Nothing runs at import.
 // (The generated module names the import `__source_AppRouter`.)
 export const AppRouter = Router.withSchemas(SourceAppRouter, {
-  byId: { output: Post, error: PostNotFound },
+  byId: { output: Post, error: PostNotFound, defects: [] },
   status: {
     output: Schema.Struct({ motd: Schema.String, readOnly: Schema.Boolean }),
     error: Forbidden,
+    defects: [],
   },
 });
 // #endregion generated

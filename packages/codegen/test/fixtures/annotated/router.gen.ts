@@ -5,8 +5,8 @@ import { Router as __Router } from '@rpc-effect/core';
 import { Schema as __Schema } from 'effect';
 
 export const AppRouter = __Router.withSchemas(__source_AppRouter, {
-  stats: { output: __Schema.Number },
-  early: { output: __Schema.String },
-  plain: { output: __Schema.String },
+  stats: { output: __Schema.Number, defects: [] },
+  early: { output: __Schema.String, defects: [] },
+  plain: { output: __Schema.String, defects: [] },
 });
 export const OtherRouter = __Router.withSchemas(__source_OtherRouter, {});

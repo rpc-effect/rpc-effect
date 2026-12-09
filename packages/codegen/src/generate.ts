@@ -216,10 +216,41 @@ const unwrap = (node: Expression): Expression =>
 
 const isNamed = (node: Node, name: string): boolean => isIdentifier(node) && node.text === name;
 
+/**
+ * The names `node` (an identifier or `ns.Name`) is known by: a plain identifier as written; then,
+ * through its symbol, as exported where it is read (`Core.Procedure`), as imported (`Procedure`
+ * in `import { Procedure as Proc }`) and as declared after every re-export. A re-exported
+ * namespace (`Effect` from 'effect', also renamed by a barrel) is named by its module's file.
+ * A property or method of some object (`db.query`) has no export name.
+ */
+const namesOf = (ctx: Ctx, node: Node): ReadonlySet<string> => {
+  const names = new Set<string>();
+  const at = isPropertyAccessExpression(node) ? node.name : node;
+  if (!isIdentifier(at)) return names;
+  if (at === node) names.add(at.text);
+  const symbol = ctx.checker.getSymbolAtLocation(at);
+  if (symbol === undefined) return names;
+  const isAlias = (symbol.flags & SymbolFlags.Alias) !== 0;
+  const resolved = isAlias ? ctx.checker.getAliasedSymbol(symbol) : symbol;
+  if (resolved.flags & (SymbolFlags.Property | SymbolFlags.Method)) return names;
+  names.add(symbol.name);
+  const decl = isAlias ? symbol.declarations[0]?.resolve(ctx.project) : undefined;
+  if (decl !== undefined && isImportSpecifier(decl))
+    names.add((decl.propertyName ?? decl.name).text);
+  const target = resolved.declarations[0]?.resolve(ctx.project);
+  if (resolved.flags & SymbolFlags.ValueModule && target !== undefined && isSourceFile(target))
+    names.add(path.basename(target.fileName).replace(/\.d\.[cm]?ts$|\.[cm]?[jt]s$/, ''));
+  else names.add(resolved.name);
+  return names;
+};
+
+/** Whether `node` refers to the export `name` (`Procedure`, `Router`, `Effect`, ...) under any local name. */
+const refersTo = (ctx: Ctx, node: Node, name: string): boolean => namesOf(ctx, node).has(name);
+
 /** `Router.make({...})` (the call, unwrapped). */
-const asRouterMake = (node: Expression): ObjectLiteralExpression | undefined => {
+const asRouterMake = (ctx: Ctx, node: Expression): ObjectLiteralExpression | undefined => {
   const call = asMethodCall(node);
-  if (call === undefined || call.name !== 'make' || !isNamed(call.receiver, 'Router'))
+  if (call === undefined || call.name !== 'make' || !refersTo(ctx, call.receiver, 'Router'))
     return undefined;
   const [arg] = call.call.arguments;
   const value = arg === undefined ? undefined : unwrap(arg);
@@ -230,9 +261,9 @@ const asRouterMake = (node: Expression): ObjectLiteralExpression | undefined => 
  * The record expression of a `make` of `Effect.succeed({...})`, `Effect.sync(() => ({...}))` or
  * `Effect.gen(function* () { ...; return {...} })` (the generator's last top-level `return`).
  */
-const makeRecord = (make: Expression): Expression | undefined => {
+const makeRecord = (ctx: Ctx, make: Expression): Expression | undefined => {
   const call = asMethodCall(unwrap(make));
-  if (call === undefined || !isNamed(call.receiver, 'Effect')) return undefined;
+  if (call === undefined || !refersTo(ctx, call.receiver, 'Effect')) return undefined;
   const [arg] = call.call.arguments;
   if (arg === undefined) return undefined;
   if (call.name === 'succeed') return unwrap(arg);
@@ -1134,6 +1165,12 @@ interface Inferred {
   readonly output?: string | undefined;
   readonly error?: string | undefined;
   readonly defects: ReadonlyArray<string>;
+  /**
+   * The `_tag`s of `defects` (untagged failures have none), or `undefined` when the failures are
+   * checked by a user `.error(...)`. Written as `defects: [...]`, so that `Router.withSchemas`
+   * rejects the module once the handler fails with something else.
+   */
+  readonly defectTags?: ReadonlyArray<string> | undefined;
 }
 
 /** Reads a terminal's handler result and maps it to schemas. */
@@ -1169,13 +1206,21 @@ const inferProcedure = (
   const members = [...new Map(failures.flatMap(membersOf).map((t) => [t.id, t] as const)).values()];
   const typed: Array<string> = [];
   const defects: Array<string> = [];
+  const defectTags = new Set<string>();
   for (const member of members) {
     if (member.flags & TypeFlags.Never) continue;
     const symbol = member.getSymbol();
     if (symbol !== undefined && fromMiddleware.has(symbol.id)) continue;
     if (symbol !== undefined && isSchemaClass(gen.ctx, symbol))
       typed.push(gen.refs.symbol(symbol, false));
-    else defects.push(checker.typeToString(member));
+    else {
+      defects.push(checker.typeToString(member));
+      const tag = checker.getPropertyOfType(member, '_tag');
+      const tagType = tag === undefined ? undefined : checker.getTypeOfSymbol(tag);
+      // `_tag: 'A' | 'B'` lists both (what `Router.withSchemas` reads from the type).
+      for (const literal of tagType === undefined ? [] : membersOf(tagType))
+        if (literal.isStringLiteralType()) defectTags.add(literal.value);
+    }
   }
   const error =
     typed.length === 0
@@ -1183,7 +1228,7 @@ const inferProcedure = (
       : typed.length === 1
         ? typed[0]
         : `${S}.Union([${typed.join(', ')}])`;
-  return { output, error, defects };
+  return { output, error, defects, defectTags: [...defectTags].toSorted() };
 };
 
 // --- Reading the router structure ---------------------------------------------------------
@@ -1203,7 +1248,7 @@ const trailingSteps = (
 };
 
 /** Parses a builder chain ending at `node` (with `.middleware` / `.annotate` after the terminal). */
-const asProcedure = (node: Expression): ProcNode | undefined => {
+const asProcedure = (ctx: Ctx, node: Expression): ProcNode | undefined => {
   const { top, middlewares: after } = trailingSteps(node);
   const terminal = asMethodCall(top);
   if (terminal === undefined || !TERMINALS.has(terminal.name)) return undefined;
@@ -1213,7 +1258,7 @@ const asProcedure = (node: Expression): ProcNode | undefined => {
     steps.unshift({ name: m.name, arg: m.call.arguments[0] });
     base = m.receiver;
   }
-  if (!isNamed(base, 'Procedure')) return undefined;
+  if (!refersTo(ctx, base, 'Procedure')) return undefined;
   const last = (name: string): Expression | undefined =>
     steps.findLast((s) => s.name === name)?.arg;
   const hasInferred = steps.some((s) => s.name === 'inferred');
@@ -1235,9 +1280,10 @@ const asProcedure = (node: Expression): ProcNode | undefined => {
 };
 
 /** `query({...})` / `mutation(...)` / `subscription(...)` (with trailing steps). */
-const asLegacy = (node: Expression): LegacyNode | undefined => {
+const asLegacy = (ctx: Ctx, node: Expression): LegacyNode | undefined => {
   const { top, middlewares } = trailingSteps(node);
-  return isCallExpression(top) && isIdentifier(top.expression) && LEGACY.has(top.expression.text)
+  if (!isCallExpression(top)) return undefined;
+  return [...namesOf(ctx, top.expression)].some((name) => LEGACY.has(name))
     ? { kind: 'legacy', call: top, middlewares }
     : undefined;
 };
@@ -1277,7 +1323,7 @@ const asRouter = (ctx: Ctx, node: Expression, errors: Array<string>): RouterNode
     if (arg !== undefined) middlewares.unshift(arg);
     top = unwrap(m.receiver);
   }
-  const literal = asRouterMake(top);
+  const literal = asRouterMake(ctx, top);
   return literal === undefined
     ? undefined
     : { kind: 'router', record: readRecord(ctx, literal, errors), middlewares };
@@ -1327,7 +1373,7 @@ const routerOfDeclaration = (
     const make = serviceMake(decl);
     if (make === undefined || !yieldsRouter(ctx, ctx.checker.getTypeAtLocation(make)))
       return undefined;
-    const record = makeRecord(make);
+    const record = makeRecord(ctx, make);
     if (record !== undefined && isObjectLiteralExpression(record))
       return { kind: 'router', record: readRecord(ctx, record, errors), middlewares: [] };
     errors.push(
@@ -1350,9 +1396,9 @@ const declarationOf = (ctx: Ctx, identifier: Node): Node | undefined => {
 const readEntry = (ctx: Ctx, value: Expression, errors: Array<string>): EntryNode | undefined => {
   const node = unwrap(value);
   if (isObjectLiteralExpression(node)) return readRecord(ctx, node, errors);
-  const proc = asProcedure(node);
+  const proc = asProcedure(ctx, node);
   if (proc !== undefined) return proc;
-  const legacy = asLegacy(node);
+  const legacy = asLegacy(ctx, node);
   if (legacy !== undefined) return legacy;
   const router = asRouter(ctx, node, errors);
   if (router !== undefined) return router;
@@ -1437,6 +1483,9 @@ const emitModules = (
           const fields = [
             inferred.output === undefined ? undefined : `output: ${inferred.output}`,
             inferred.error === undefined ? undefined : `error: ${inferred.error}`,
+            inferred.defectTags === undefined
+              ? undefined
+              : `defects: [${inferred.defectTags.map((t) => JSON.stringify(t)).join(', ')}]`,
           ].filter((p) => p !== undefined);
           if (fields.length > 0) parts.push(`${indent(depth)}${k}: { ${fields.join(', ')} },`);
         } catch (error) {

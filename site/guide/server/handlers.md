@@ -70,6 +70,11 @@ Wrap the record in `Handlers.of(router, …)` to keep the handler parameters typ
   else is.
 - The layer is built once per server (or caller) and shared by every request. Per-request state
   belongs in middleware or in the handler, not in the build effect.
+- Returning a data-first `Effect.catchTag(load(id), 'NotFound', f)` directly from a handler loses
+  the handler's services to `any`: Effect infers the services of the unused `orElse` argument from
+  the handler's expected return type. The layer then requires
+  `Handlers.ServicesLostToAny<'post.byId'>`, so serving it fails to compile and names the handler.
+  Pipe it instead: `load(id).pipe(Effect.catchTag('NotFound', f))`.
 
 :::
 

@@ -1,0 +1,109 @@
+// The generator recognises `Procedure`, `Router`, `query` and `Effect` by symbol, not spelling:
+// aliased imports (`Procedure as Proc`) and namespace imports (`Core.Procedure`) are read like
+// the plain names.
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { generate } from '../src/index.js';
+import type { GenerateResult } from '../src/index.js';
+import { copyFixture, removeDir, typeCheck } from './helpers.js';
+
+let dir: string;
+let result: GenerateResult;
+
+beforeAll(() => {
+  dir = copyFixture('aliased-imports');
+  result = generate({
+    project: path.join(dir, 'tsconfig.json'),
+    routers: [path.join(dir, 'router.ts')],
+  });
+});
+afterAll(() => {
+  removeDir(dir);
+});
+
+describe('aliased and namespace imports', () => {
+  it('reads every procedure, nested router and router service', () => {
+    expect(result.errors).toEqual([]);
+    const byPath = new Map(result.procedures.map((p) => [p.path, p]));
+    expect(byPath.get('double')?.output).toBe('__Schema.Number');
+    expect(byPath.get('find')?.error).toBeDefined();
+    expect(byPath.get('nested.ping')).toMatchObject({ output: undefined });
+    expect(byPath.get('count')?.output).toBe('__Schema.Number');
+    // `EffectNs.Effect.succeed` (a namespace import of `effect`) is read like `Effect.succeed`.
+    expect(byPath.get('risky')?.defects).toEqual(['{ readonly _tag: "Busy" | "Down"; }']);
+    const server = readFileSync(path.join(dir, 'router.gen.ts'), 'utf8');
+    // `Eff.succeed`, with `Effect` renamed by a barrel re-export.
+    expect(byPath.get('total')?.output).toBe('__Schema.Number');
+    // every literal of a `_tag` union is listed, so the fresh module type-checks
+    expect(server).toContain('risky: { defects: ["Busy", "Down"] }');
+    const client = readFileSync(path.join(dir, 'router.client.gen.ts'), 'utf8');
+    expect(client).toContain('version:');
+  });
+
+  it('a method named like an export (`helpers.query`) is not read as that export', () => {
+    const file = path.join(dir, 'lookalike.ts');
+    writeFileSync(
+      file,
+      [
+        "import { Schema } from 'effect';",
+        "import { query, Router } from '@rpc-effect/core';",
+        'const helpers = { query: () => query({ success: Schema.String }) };',
+        'export const LookalikeRouter = Router.make({ ok: query(), odd: helpers.query() });',
+        '',
+      ].join('\n'),
+    );
+    const lookalike = generate({
+      project: path.join(dir, 'tsconfig.json'),
+      routers: [file],
+      write: false,
+    });
+    expect(lookalike.errors).toEqual([
+      expect.stringMatching(/lookalike\.ts:4: cannot read this router entry statically/),
+    ]);
+  });
+
+  it('type-checks both generated modules', () => {
+    expect(typeCheck(dir)).toBe('');
+  });
+
+  it('a generated overlay left behind after the handler changed is a compile error', () => {
+    const source = path.join(dir, 'router.ts');
+    const original = readFileSync(source, 'utf8');
+    try {
+      writeFileSync(source, original.replace('Fx.succeed(n * 2)', 'Fx.succeed(`${n * 2}`)'));
+      const diagnostics = typeCheck(dir);
+      expect(diagnostics).toContain(
+        "the output schema of 'double' does not accept what its handler returns",
+      );
+      const check = generate({
+        project: path.join(dir, 'tsconfig.json'),
+        routers: [source],
+        write: false,
+      });
+      expect(check.files.some((file) => file.changed)).toBe(true);
+    } finally {
+      writeFileSync(source, original);
+    }
+  });
+
+  it('a generated overlay left behind after the handler gained a failure is a compile error', () => {
+    const source = path.join(dir, 'router.ts');
+    const original = readFileSync(source, 'utf8');
+    try {
+      writeFileSync(
+        source,
+        original.replace(
+          'Fx.succeed(n * 2)',
+          'n < 0 ? Fx.fail(new Missing({ id: n })) : Fx.succeed(n * 2)',
+        ),
+      );
+      expect(typeCheck(dir)).toContain(
+        "the error schema of 'double' does not cover what its handler fails with (Missing)",
+      );
+    } finally {
+      writeFileSync(source, original);
+    }
+    expect(typeCheck(dir)).toBe('');
+  });
+});

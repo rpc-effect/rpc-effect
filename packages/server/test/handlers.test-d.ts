@@ -1,6 +1,6 @@
 import { Context, Effect, Layer, Schema, Stream } from 'effect';
 import type { Rpc } from 'effect/rpc';
-import { query, Router, subscription } from '@rpc-effect/core';
+import { Procedure, query, Router, subscription } from '@rpc-effect/core';
 import { describe, expectTypeOf, it } from 'vite-plus/test';
 import { Handlers } from '../src/index.js';
 import { ada, appRouter, Forbidden, NotFound, User } from './fixtures.js';
@@ -59,6 +59,64 @@ describe('Handlers.make types', () => {
     expectTypeOf(layer).toEqualTypeOf<
       Layer.Layer<Rpc.Handler<'user.byId'> | Rpc.Handler<'user.feed'>, never, Config | Db>
     >();
+  });
+
+  it('turns services lost to any into a requirement that names the handler', () => {
+    class Missing extends Schema.TaggedError<Missing>()('Missing', {}) {}
+    class Users extends Context.Service<
+      Users,
+      { readonly find: (id: string) => Effect.Effect<User, Missing> }
+    >()('Users') {}
+    const find = (id: string) =>
+      Effect.gen(function* () {
+        const users = yield* Users;
+        return yield* users.find(id);
+      });
+    const contract = Router.make({
+      byId: query({ payload: { id: Schema.String }, success: User }),
+    });
+    // Inline data-first `catchTag` infers its unused `orElse` services from the contextual
+    // return type (`any`): the layer requires a named marker instead of silently `any`.
+    const inline = Handlers.make(contract, {
+      byId: ({ id }) => Effect.catchTag(find(id), 'Missing', () => Effect.succeed(ada())),
+    });
+    expectTypeOf<Layer.Services<typeof inline>>().toEqualTypeOf<
+      Handlers.ServicesLostToAny<'byId'>
+    >();
+    // Piped, the services are precise.
+    const piped = Handlers.make(contract, {
+      byId: ({ id }) => find(id).pipe(Effect.catchTag('Missing', () => Effect.succeed(ada()))),
+    });
+    expectTypeOf<Layer.Services<typeof piped>>().toEqualTypeOf<Users>();
+    // `Handlers.flat` reports it the same way.
+    const flatInline = Handlers.flat(contract, {
+      byId: ({ id }) => Effect.catchTag(find(id), 'Missing', () => Effect.succeed(ada())),
+    });
+    expectTypeOf<Layer.Services<typeof flatInline>>().toEqualTypeOf<
+      Handlers.ServicesLostToAny<'byId'>
+    >();
+    const flatPiped = Handlers.flat(contract, {
+      byId: ({ id }) => find(id).pipe(Effect.catchTag('Missing', () => Effect.succeed(ada()))),
+    });
+    expectTypeOf<Layer.Services<typeof flatPiped>>().toEqualTypeOf<Users>();
+  });
+
+  it('make and flat reject a router whose inferred outputs have no schema', () => {
+    const inferred = Router.make({
+      ping: Procedure.mutation(() => Effect.void),
+      user: Procedure.query(() => Effect.succeed(ada())),
+    });
+    expectTypeOf<
+      keyof Handlers.RequireOutputSchemas<typeof inferred>
+    >().toEqualTypeOf<"procedure 'user' has no output schema (its output is inferred from the handler): serve the router.gen.ts router that effect-trpc-codegen writes, or add .output(schema)">();
+    // @ts-expect-error - "user" returns a User but has no output schema
+    Handlers.make(inferred, { ping: () => Effect.void, user: () => Effect.succeed(ada()) });
+    // @ts-expect-error - the same for the tag-keyed form
+    Handlers.flat(inferred, { ping: () => Effect.void, user: () => Effect.succeed(ada()) });
+    const resolved = Router.withSchemas(inferred, { user: { output: User } });
+    expectTypeOf(
+      Handlers.make(resolved, { ping: () => Effect.void, user: () => Effect.succeed(ada()) }),
+    ).toEqualTypeOf<Layer.Layer<Rpc.Handler<'ping'> | Rpc.Handler<'user'>>>();
   });
 
   it('rejects a missing handler', () => {

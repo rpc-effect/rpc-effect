@@ -79,9 +79,16 @@ export interface ProcedureWithHandler<
   Middleware extends RpcMiddleware.AnyService,
   Requires,
   HandlerR,
+  Failures = unknown,
 > extends ProcedureDef<Kind, Payload, Success, Error, Middleware, Requires> {
   /** The implementation: an `Effect` for queries and mutations, a `Stream` for subscriptions. */
   readonly handler: Procedure.Handler<Kind, Payload, Success, Error, Middleware, HandlerR>;
+  /**
+   * Type-only (never set): what an inferring handler fails with (`Failures`), so that
+   * `Router.withSchemas` can check a generated error schema against it. `unknown` when the
+   * failures are not recorded (an explicit `.error(...)` already checks them).
+   */
+  readonly '~@rpc-effect/core/HandlerFailures'?: Failures;
   /** Returns a new procedure with `middleware` added; the handler is kept. */
   middleware<M extends RpcMiddleware.AnyService>(
     middleware: M,
@@ -92,13 +99,14 @@ export interface ProcedureWithHandler<
     Error,
     Middleware | M,
     RpcMiddleware.ApplyServices<M['Identifier'], Requires>,
-    HandlerR
+    HandlerR,
+    Failures
   >;
   /** Returns a new procedure annotated with `key` = `value`; the handler and type are kept. */
   annotate<I, S>(
     key: Context.Key<I, S>,
     value: NoInfer<S>,
-  ): ProcedureWithHandler<Kind, Payload, Success, Error, Middleware, Requires, HandlerR>;
+  ): ProcedureWithHandler<Kind, Payload, Success, Error, Middleware, Requires, HandlerR, Failures>;
 }
 
 /**
@@ -236,14 +244,26 @@ export declare namespace Procedure {
 
   /**
    * The success schema type of a procedure whose output is inferred from a handler succeeding
-   * with `A`: `Schema.Void` for `void` (and `undefined` / `never`), else a `Schema.declare<A>`
-   * that carries `A` for the client types. At runtime the schema is `Schema.Void`; a handler
-   * value other than `undefined` is a defect until `@rpc-effect/codegen` (or `.output`) sets
-   * a real schema.
+   * with `A`: `Schema.Void` for `void` (and `undefined` / `never`), else an
+   * {@link InferredOutput} that carries `A` for the client types. At runtime the schema is
+   * `Schema.Void`; a handler value other than `undefined` is a defect until
+   * `@rpc-effect/codegen` (or `.output`) sets a real schema.
    *
    * @since 0.1.0
    */
-  export type InferredSuccess<A> = [A] extends [void] ? Schema.Void : Schema.declare<A>;
+  export type InferredSuccess<A> = [A] extends [void] ? Schema.Void : InferredOutput<A>;
+
+  /**
+   * The type-level placeholder for an output inferred from the handler (`A`) that has no runtime
+   * schema yet. It is a `Schema.declare<A>`, so `inferOutput` and the clients read `A`, plus a
+   * marker that lets `Handlers.fromService` / `Handlers.fromProcedures` reject the procedure at
+   * compile time and lets `Router.withSchemas` check a generated schema against `A`.
+   *
+   * @since 0.2.0
+   */
+  export interface InferredOutput<A> extends Schema.declare<A> {
+    readonly '~@rpc-effect/core/InferredOutput': A;
+  }
 
   /**
    * The argument of `.inferred(...)`: the schemas the generator derived from the handler types.
@@ -253,6 +273,13 @@ export declare namespace Procedure {
   export interface InferredSchemas {
     readonly output?: Schema.Top;
     readonly error?: Schema.Top;
+    /**
+     * The `_tag`s of the handler's failures that are not schemas (they reach clients as
+     * `RpcDefect`), as the generator saw them. Type-only: given, `Router.withSchemas` requires
+     * every other tagged failure of the handler to be in `error` or in its middleware's errors,
+     * so a generated module older than its handler is a compile error.
+     */
+    readonly defects?: ReadonlyArray<string>;
   }
 
   /**
@@ -310,7 +337,12 @@ export declare namespace Procedure {
         Error,
         Middleware,
         Requires,
-        Kind extends 'subscription' ? Stream.Services<Out> : Effect.Services<Out>
+        Kind extends 'subscription' ? Stream.Services<Out> : Effect.Services<Out>,
+        'error' extends Infer_
+          ? Kind extends 'subscription'
+            ? Stream.Error<Out>
+            : Effect.Error<Out>
+          : unknown
       >;
 
   /**
@@ -575,8 +607,10 @@ const hasHandler = (u: unknown): u is ProcedureWithHandler.Any =>
  *
  * - Calling `input`, `output` or `error` twice replaces the earlier schema (use `Schema.Union`
  *   for several errors); `middleware` accumulates.
- * - In inference mode, without the generated schemas, a handler returning a value other than
- *   `undefined` dies with a defect naming the fix (the runtime output schema is still
+ * - In inference mode, without the generated schemas, `Handlers.fromService` /
+ *   `Handlers.fromProcedures` reject the procedure at compile time (its success schema type is
+ *   {@link Procedure.InferredOutput}; `Router.UnresolvedOutputs` lists the paths). Forced, a
+ *   handler returning a value other than `undefined` dies with a defect naming the fix (the runtime output schema is still
  *   `Schema.Void`, which would drop the value), and every failure reaches the client as a defect.
  *   Failures not declared in `.inferred({ error })` (e.g. a `Data.TaggedError`) are defects too.
  * - Middleware added after the terminal does not widen what the already-typed handler may fail

@@ -16,7 +16,7 @@
 import { Cause, Context, Effect, Exit, Fiber, Option, Predicate } from 'effect';
 import type { Schema } from 'effect';
 import { RpcGroup } from 'effect/rpc';
-import type { Rpc, RpcMiddleware } from 'effect/rpc';
+import type { Rpc, RpcMiddleware, RpcSchema } from 'effect/rpc';
 import { addDefMiddleware, compileDef, isProcedureDef } from './Procedure.js';
 import type { inferError, inferInput, inferOutput, ProcedureDef } from './Procedure.js';
 import { Procedure, withInferredSchemas } from './ProcedureBuilder.js';
@@ -229,6 +229,16 @@ export declare namespace Router {
   export type Paths<R> = TagOf<Rpcs<R>>;
 
   /**
+   * The tags of the procedures of a router (or router service) whose output is inferred from the
+   * handler but has no runtime schema yet ({@link Procedure.InferredOutput}): builder procedures
+   * without `.output(...)` whose handler succeeds with a value. `never` once every output has a
+   * schema, e.g. on the `router.gen.ts` router that `@rpc-effect/codegen` writes.
+   *
+   * @since 0.2.0
+   */
+  export type UnresolvedOutputs<R> = UnresolvedTag<Rpcs<R>>;
+
+  /**
    * Maps every procedure definition in a record (recursively) to the definition with `M` added
    * (the record type of `router.middleware(M)`).
    *
@@ -291,7 +301,8 @@ export declare namespace Router {
       infer Error,
       infer Middleware,
       infer Requires,
-      infer R
+      infer R,
+      infer Failures
     >
       ? ProcedureWithHandler<
           Kind,
@@ -300,7 +311,8 @@ export declare namespace Router {
           S extends { readonly error: infer X extends Schema.Top } ? X : Error,
           Middleware,
           Requires,
-          R
+          R,
+          Failures
         >
       : V extends Router<infer Sub>
         ? Router<WithSchemas<Sub, S>>
@@ -319,10 +331,22 @@ export declare namespace Router {
         : NoExtraSchemas<S[K], NonNullable<Allowed[K]>>
       : never;
   };
+
+  /**
+   * `unknown` for every procedure whose schemas in `S` still describe its handler; for one
+   * whose handler changed after generation, an `output` or `defects` property whose type names
+   * the path and the fix, so the call is a compile error. Checked: an `output` against the
+   * procedure's success type (what an inferred handler returns, {@link Procedure.InferredOutput},
+   * or `void` for one that returns nothing), and, when `defects` is given, every literal-tagged
+   * failure the handler records against `error`, the middleware's errors and `defects`.
+   *
+   * @since 0.2.0
+   */
+  export type MatchingSchemas<S, Rec> = SchemasCheckOf<S, Rec, ''>;
 }
 
 /**
- * Router services: a router written as an Effect `Context.Service` class whose `make` succeeds with
+ * Router services:a router written as an Effect `Context.Service` class whose `make` succeeds with
  * the router record.
  *
  * **When to use**
@@ -613,6 +637,100 @@ export type inferRouterOutputs<R> = MapRouter<RecordOf<R>, 'output'>;
 export type inferRouterErrors<R> = MapRouter<RecordOf<R>, 'error'>;
 
 type TagOf<R> = R extends { readonly _tag: infer Tag extends string } ? Tag : never;
+
+/** The success schema of an rpc (the element schema of a subscription). */
+type SuccessOf<R> =
+  R extends Rpc.Rpc<infer _Tag, infer _P, infer S, infer _E, infer _M, infer _R>
+    ? S extends RpcSchema.Stream<infer Element, infer _SE>
+      ? Element
+      : S
+    : never;
+
+type UnresolvedTag<R> = R extends unknown
+  ? SuccessOf<R> extends Procedure.InferredOutput<infer _A>
+    ? TagOf<R>
+    : never
+  : never;
+
+// The procedure's success type is what its handler returns: `A` for an inferred output
+// (`Procedure.InferredOutput<A>`), `void` for a handler that returns nothing.
+type OutputCheck<V, S, Path extends string> = S extends {
+  readonly output: infer O extends Schema.Top;
+}
+  ? V extends { readonly successSchema: infer Current extends Schema.Top }
+    ? [Current['Type']] extends [O['Type']]
+      ? unknown
+      : {
+          readonly output: `the output schema of '${Path}' does not accept what its handler returns: the generated module is out of date, regenerate it (effect-trpc-codegen)`;
+        }
+    : unknown
+  : unknown;
+
+type IsUnknownOrAny<T> = unknown extends T ? true : false;
+
+/** The literal `_tag`s of the tagged members of `T` (a `_tag: string` names none). */
+type TagsOf<T> = T extends { readonly _tag: infer Tag extends string }
+  ? string extends Tag
+    ? never
+    : Tag
+  : never;
+
+/** The `_tag`s of the handler's failures that are neither typed nor listed as defects. */
+type Uncovered<Failures, Typed, Defects extends string> = Exclude<
+  TagsOf<Failures>,
+  TagsOf<Typed> | Defects
+>;
+
+/** The error type of a procedure once `S` is applied: `S.error`, else its own `.error(...)`. */
+type ErrorAfter<S, Error extends Schema.Top> = S extends {
+  readonly error: infer X extends Schema.Top;
+}
+  ? X['Type']
+  : Error['Type'];
+
+type FailureMessage<Path extends string, Tags extends string> = {
+  readonly defects: `the error schema of '${Path}' does not cover what its handler fails with (${Tags}): the generated module is out of date, regenerate it (effect-trpc-codegen)`;
+};
+
+// With `defects` (the generator's statement of which failures it left untyped), every other
+// tagged failure of the handler must be typed by `error` or by the procedure's middleware.
+type FailureCheck<V, S, Path extends string> = S extends {
+  readonly defects: infer Defects extends ReadonlyArray<string>;
+}
+  ? V extends ProcedureWithHandler<
+      infer _K,
+      infer _P,
+      infer _S,
+      infer Error,
+      infer Middleware,
+      infer _Rq,
+      infer _R,
+      infer Failures
+    >
+    ? IsUnknownOrAny<Failures> extends true
+      ? unknown
+      : [
+            Uncovered<
+              Failures,
+              ErrorAfter<S, Error> | Middleware['error']['Type'],
+              Defects[number]
+            >,
+          ] extends [never]
+        ? unknown
+        : FailureMessage<
+            Path,
+            Uncovered<Failures, ErrorAfter<S, Error> | Middleware['error']['Type'], Defects[number]>
+          >
+    : unknown
+  : unknown;
+
+type SchemasCheckOf<S, Rec, Prefix extends string> = {
+  readonly [K in keyof S & keyof Rec & string]: Rec[K] extends ProcedureWithHandler.Any
+    ? OutputCheck<Rec[K], S[K], `${Prefix}${K}`> & FailureCheck<Rec[K], S[K], `${Prefix}${K}`>
+    : Rec[K] extends ProcedureDef.Any
+      ? unknown
+      : SchemasCheckOf<S[K], RecordOf<Rec[K]>, `${Prefix}${K}.`>;
+};
 
 type RpcsOf<Rec, Prefix extends string> = {
   [K in keyof Rec & string]: Rec[K] extends ProcedureDef.Any
@@ -1222,6 +1340,15 @@ const patchRecord = (
  * - A path that is not a procedure with a handler is a compile error and, if forced, throws
  *   (`no procedure "<path>"`, `"<path>" has no handler`): regenerate after changing the router.
  *   Over a service it throws when the router is built (a defect of the build), not at the call.
+ * - An `output` schema whose type does not accept what the handler succeeds with (`void` too) is a
+ *   compile error naming the path (`the output schema of '<path>' does not accept what its handler
+ *   returns`): the handler changed after generation.
+ * - With `defects` (the `_tag`s the generator left untyped; it always writes them), a tagged
+ *   handler failure that is neither in `error`, in the procedure's middleware errors nor in
+ *   `defects` is a compile error naming the path and the tags (`the error schema of '<path>'
+ *   does not cover what its handler fails with (Forbidden)`). An overlay without `defects`
+ *   (written by hand) is not checked, and untagged failures (a raw `Error`) never are: they
+ *   cannot be typed errors anyway.
  *
  * **Example** (The overlay the generator writes)
  *
@@ -1249,16 +1376,19 @@ const patchRecord = (
  * @category combinators
  * @since 0.1.0
  */
-const withSchemas: {
-  <const X extends Router.Any, const S extends Router.SchemasOf<Router.Record<X>>>(
-    source: X,
-    schemas: S & Router.NoExtraSchemas<S, Router.SchemasOf<Router.Record<X>>>,
-  ): Router<Router.WithSchemas<Router.Record<X>, S>>;
-  <const X extends RouterService.Any, const S extends Router.SchemasOf<Router.Record<X>>>(
-    source: X,
-    schemas: S & Router.NoExtraSchemas<S, Router.SchemasOf<Router.Record<X>>>,
-  ): RouterService.WithSchemas<X, S>;
-} = (
+// One signature for both sources (not overloads), so a schema error is reported against it
+// instead of against the last overload.
+const withSchemas: <
+  const X extends Router.Any | RouterService.Any,
+  const S extends Router.SchemasOf<Router.Record<X>>,
+>(
+  source: X,
+  schemas: S &
+    Router.NoExtraSchemas<S, Router.SchemasOf<Router.Record<X>>> &
+    Router.MatchingSchemas<S, Router.Record<X>>,
+) => X extends RouterService.Any
+  ? RouterService.WithSchemas<X, S>
+  : Router<Router.WithSchemas<Router.Record<X>, S>> = (
   source: Router.Any | RouterService.Any,
   schemas: { readonly [key: string]: unknown },
 ): never => {
