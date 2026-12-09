@@ -724,7 +724,7 @@ type FailureMessage<Path extends string, Tags extends string> = {
 };
 
 // With `defects` (the generator's statement of which failures it left untyped), every other
-// tagged failure of the handler must be typed by `error` or by the procedure's middleware.
+// literal-tagged failure of the handler must be typed by `error` or by the procedure's middleware.
 type FailureCheck<V, S, Path extends string> = S extends {
   readonly defects: infer Defects extends ReadonlyArray<string>;
 }

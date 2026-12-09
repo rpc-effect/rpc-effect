@@ -174,9 +174,9 @@ Do not use it for routers whose procedures all have `.output(...)` (nothing to i
   `output` schema accepts (`the output schema of '<path>' does not accept what its handler
   returns`): `Router.withSchemas` checks each inferred output against the handler's type. Each
   entry also lists the `_tag`s it left untyped (`defects: ["DbError"]`, `defects: []` for none),
-  so a handler that starts failing with anything tagged that is not in `error`, its middleware's
+  so a handler that starts failing with a literal `_tag` that is not in `error`, its middleware's
   errors or `defects` is a compile error too (`the error schema of '<path>' does not cover what
-  its handler fails with (Forbidden)`). Untagged failures (a raw `Error`) are not checked; they
+  its handler fails with (Forbidden)`). Untagged failures (a raw `Error`) and non-literal tags (`string`, `Http${number}`) are not checked; they
   are always defects.
 - `Procedure`, `Router`, `query` / `mutation` / `subscription` and `Effect` are recognised by
   symbol: aliased imports (`import { Procedure as Proc }`) and namespace imports
@@ -204,7 +204,7 @@ Do not use it for routers whose procedures all have `.output(...)` (nothing to i
   error for the client module (`move it to a module the client can import`).
 - Serving `router.ts` instead of `router.gen.ts`: inferred procedures have no output schema there
   (`Handlers.fromService` / `fromProcedures` report `procedure '<path>' has no output schema`).
-- Relying on types alone for freshness: they catch changed outputs and tagged failures, not a
+- Relying on types alone for freshness: they catch changed outputs and failures with literal tags, not a
   stale file that still type-checks (an error that is no longer thrown, generator upgrades). Run
   `effect-trpc-codegen --check` in CI.
 - Passing a router service whose `make` reads services to `createClient` / `toWebHandler` /

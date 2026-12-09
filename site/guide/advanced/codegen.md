@@ -93,14 +93,15 @@ The generated modules are a snapshot of the handler types. Three checks catch a 
 
 - `router.gen.ts` stops compiling when a handler no longer returns what its generated `output`
   schema accepts (`the output schema of 'byId' does not accept what its handler returns`), or
-  starts failing with a tagged error that its `error` schema does not type and its `defects` list
+  starts failing with an error whose literal `_tag` its `error` schema does not type and its `defects` list
   does not name (`the error schema of 'create' does not cover what its handler fails with
   (Forbidden)`). `defects` is the list of `_tag`s the generator left as `RpcDefect` on purpose.
 - `router.client.gen.ts` stops compiling when it no longer matches the server router.
 - `effect-trpc-codegen --check` exits 1 when either module differs from a fresh run.
 
 The type checks cover what changes the wire contract. `--check` also sees the rest (an error the
-handler no longer throws, output from a newer generator): run it in CI.
+handler no longer throws, a failure with a non-literal `_tag`, output from a newer generator): run it
+in CI.
 
 The command also prints a `note:` for every failure that is not a schema class (`'create' can
 fail with DbError, not a Schema error: clients receive it as RpcDefect`), so a downgraded error is
