@@ -88,20 +88,21 @@ build.
 
 ## What maps to what
 
-| Handler type                                  | Generated schema                                                      |
-| --------------------------------------------- | --------------------------------------------------------------------- |
-| `string`, `number`, `boolean`, `bigint`       | `Schema.String`, `Schema.Number`, `Schema.Boolean`, `Schema.BigInt`   |
-| literals, `null`, `undefined`, unions         | `Schema.Literal`, `NullOr`, `UndefinedOr`, `Union`                    |
-| `void` (and `never`)                          | none (the default `Schema.Void`)                                      |
-| `Date`                                        | `Schema.Date`                                                         |
-| `T[]` / `ReadonlyArray<T>`, tuples            | `Schema.mutable(Schema.Array(T))` / `Schema.Array(T)`, `Schema.Tuple` |
-| tuples with `B?` / `...B[]` elements          | `Schema.optional(B)` elements, `Schema.TupleWithRest`                 |
-| `Map<K, V>` / `Set<T>` (and readonly)         | `Schema.ReadonlyMap`, `Schema.ReadonlySet`                            |
-| `Record<string, T>` (index signature)         | `Schema.Record(Schema.String, T)`                                     |
-| plain object types, interfaces                | `Schema.Struct` (optional properties: see below the table)            |
-| recursive named types (`interface Tree`)      | a hoisted `Schema.suspend` declaration                                |
-| `Schema.Class` / `Schema.TaggedError` classes | imported from their module (`instanceof` works on the client)         |
-| failure members that are Schema classes       | the error schema; other failures are defects                          |
+| Handler type                                  | Generated schema                                                    |
+| --------------------------------------------- | ------------------------------------------------------------------- |
+| `string`, `number`, `boolean`, `bigint`       | `Schema.String`, `Schema.Number`, `Schema.Boolean`, `Schema.BigInt` |
+| literals, `null`, `undefined`, unions         | `Schema.Literal`, `NullOr`, `UndefinedOr`, `Union`                  |
+| `void` (and `never`)                          | none (the default `Schema.Void`)                                    |
+| `Date`                                        | `Schema.Date`                                                       |
+| `T[]` / `ReadonlyArray<T>`                    | `Schema.mutable(Schema.Array(T))` / `Schema.Array(T)`               |
+| `[A, B]` / `readonly [A, B]`                  | `Schema.mutable(Schema.Tuple(...))` / `Schema.Tuple(...)`           |
+| tuples with `B?` / `...B[]` elements          | `Schema.optional(B)` elements, `Schema.TupleWithRest`               |
+| `Map<K, V>` / `Set<T>` (and readonly)         | `Schema.ReadonlyMap`, `Schema.ReadonlySet`                          |
+| `Record<string, T>` (index signature)         | `Schema.Record(Schema.String, T)`                                   |
+| plain object types, interfaces                | `Schema.Struct` (optional properties: see below the table)          |
+| recursive named types (`interface Tree`)      | a hoisted `Schema.suspend` declaration                              |
+| `Schema.Class` / `Schema.TaggedError` classes | imported from their module (`instanceof` works on the client)       |
+| failure members that are Schema classes       | the error schema; other failures are defects                        |
 
 Optional properties follow the checker's view of `undefined`. Under `exactOptionalPropertyTypes`,
 `x?: T` becomes `Schema.optionalKey(T)` (the key may be missing; a present `undefined` is
@@ -193,6 +194,9 @@ Do not use it for routers whose procedures all have `.output(...)` (nothing to i
 - A recursive type that is not an exported interface / type alias, or an anonymous object type
   argument of a generic one (`Tree<{ id: number }>`): the hoisted declaration needs its name
   (`declare it as an exported interface or type`).
+- A mutable `Map` / `Set` inside a recursive type (`type M = Map<string, M>`): Effect has no
+  schema that decodes to a mutable `Map` / `Set`, so the hoisted `Codec<M>` cannot type-check.
+  Reported as `contains a Map, which decodes as ReadonlyMap`; use `ReadonlyMap` / `ReadonlySet`.
 - Building router records dynamically (spreads, function calls): the generator reads the router
   statically and reports `cannot read this router entry statically`.
 - A schema class its package does not export from any import path (an internal module of a
