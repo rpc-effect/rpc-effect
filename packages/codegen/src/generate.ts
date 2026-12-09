@@ -377,8 +377,8 @@ class References {
   /** Copied declarations (local name -> source position and text; `''` while being copied). */
   private readonly copied = new Map<string, { readonly pos: number; readonly text: string }>();
   private counter = 0;
-  /** Names handed out by `name` (imports and hoisted schemas): copied bindings avoid them. */
-  private readonly generated = new Set<string>();
+  /** Every local name in use: copied bindings, names from `name` and `reserve`d names. */
+  private readonly taken = new Set<string>();
   private readonly ctx: Ctx;
   private readonly routerFile: SourceFile;
   private readonly side: 'server' | 'client';
@@ -395,16 +395,15 @@ class References {
 
   /** Keep `names` (the module's router exports) out of `name` and copied bindings. */
   reserve(names: ReadonlyArray<string>): void {
-    for (const name of names) this.generated.add(name);
+    for (const name of names) this.taken.add(name);
   }
 
   /** A fresh name (`__i0`, `__r1`, ...), never one a copied binding or `reserve` already has. */
   name(prefix: string): string {
-    const taken = new Set(this.bindings.values());
     let name: string;
     do name = `${prefix}${this.counter++}`;
-    while (taken.has(name) || this.generated.has(name));
-    this.generated.add(name);
+    while (this.taken.has(name));
+    this.taken.add(name);
     return name;
   }
 
@@ -457,10 +456,10 @@ class References {
     ): string => {
       let name = this.bindings.get(key);
       if (name === undefined) {
-        const taken = new Set([...this.bindings.values(), ...this.generated]);
         name = identifier.text;
-        for (let n = 2; taken.has(name); n++) name = `${identifier.text}_${n}`;
+        for (let n = 2; this.taken.has(name); n++) name = `${identifier.text}_${n}`;
         this.bindings.set(key, name);
+        this.taken.add(name);
       }
       if (name !== identifier.text) {
         renames.push([
