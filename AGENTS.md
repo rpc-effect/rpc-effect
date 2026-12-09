@@ -86,8 +86,9 @@ When unsure, grep `node_modules/effect/dist/**/*.d.ts` — do not trust memory o
 Every PR that changes what users of a published package get ships a changeset: behaviour, public
 API or types, JSDoc, peer or runtime dependency ranges. Published packages are `packages/*` except
 `e2e` (the ignore list is in `.changeset/config.json`). Tests, internal refactors with no observable
-effect, `site/`, `examples/` and CI need none. A `pnpm-workspace.yaml` catalog bump is a dependency
-range change: `catalog:` resolves into the published `package.json`.
+effect, `site/`, `examples/` and CI need none. A `pnpm-workspace.yaml` catalog bump changes the
+dependency range of each published package that lists that entry under `dependencies` or
+`peerDependencies`: `catalog:` resolves into its published `package.json`.
 
 `pnpm changeset` is interactive, so write the file yourself as `.changeset/<kebab-summary>.md`:
 
