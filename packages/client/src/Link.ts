@@ -221,7 +221,8 @@ const httpClientLayer = (
       // Each request's controller, held weakly. The listener on the request's own signal keeps a
       // controller alive exactly as long as Effect keeps that request, so the set never retains a
       // finished request; dead entries are pruned as requests come in. (No `AbortSignal.any`:
-      // older browsers lack it.)
+      // older browsers lack it. Without `WeakRef` requests are not tracked: they still end through
+      // Effect's own interruption, as before.)
       Effect.acquireRelease(
         Effect.sync(() => ({
           released: false,
@@ -241,17 +242,19 @@ const httpClientLayer = (
           const signal = init?.signal ?? undefined;
           if (state.released || signal?.aborted === true) controller.abort(signal?.reason);
           else {
-            const ref = new WeakRef(controller);
-            state.open.add(ref);
-            if (state.open.size >= state.prune) {
-              for (const entry of state.open)
-                if (entry.deref() === undefined) state.open.delete(entry);
-              state.prune = Math.max(64, state.open.size * 2);
+            const ref = typeof WeakRef === 'function' ? new WeakRef(controller) : undefined;
+            if (ref !== undefined) {
+              state.open.add(ref);
+              if (state.open.size >= state.prune) {
+                for (const entry of state.open)
+                  if (entry.deref() === undefined) state.open.delete(entry);
+                state.prune = Math.max(64, state.open.size * 2);
+              }
             }
             signal?.addEventListener(
               'abort',
               () => {
-                state.open.delete(ref);
+                if (ref !== undefined) state.open.delete(ref);
                 controller.abort(signal.reason);
               },
               { once: true },
