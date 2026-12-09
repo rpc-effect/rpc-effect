@@ -212,6 +212,14 @@ describe('Router.UnresolvedOutputs', () => {
     expectTypeOf<Router.UnresolvedOutputs<typeof done>>().toEqualTypeOf<never>();
   });
 
+  it('keeps an `any` output unresolved (it still needs a schema)', () => {
+    const untyped = Router.make({
+      // oxlint-disable-next-line typescript/no-unsafe-return, typescript/no-explicit-any -- an unvalidated result, the case under test
+      json: Procedure.query(() => Effect.succeed(JSON.parse('{}'))),
+    });
+    expectTypeOf<Router.UnresolvedOutputs<typeof untyped>>().toEqualTypeOf<'json'>();
+  });
+
   it('ignores void handlers, failure-only handlers and explicit outputs', () => {
     const router = Router.make({
       ping: Procedure.mutation(() => Effect.void),

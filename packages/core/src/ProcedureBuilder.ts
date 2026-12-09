@@ -244,14 +244,18 @@ export declare namespace Procedure {
 
   /**
    * The success schema type of a procedure whose output is inferred from a handler succeeding
-   * with `A`: `Schema.Void` for `void` (and `undefined` / `never`), else an
+   * with `A`: `Schema.Void` for `void` (and `undefined` / `never`, but not `any`), else an
    * {@link InferredOutput} that carries `A` for the client types. At runtime the schema is
    * `Schema.Void`; a handler value other than `undefined` is a defect until
    * `@rpc-effect/codegen` (or `.output`) sets a real schema.
    *
    * @since 0.1.0
    */
-  export type InferredSuccess<A> = [A] extends [void] ? Schema.Void : InferredOutput<A>;
+  export type InferredSuccess<A> = 0 extends 1 & A
+    ? InferredOutput<A> // `any` (an unvalidated result) still needs a schema
+    : [A] extends [void]
+      ? Schema.Void
+      : InferredOutput<A>;
 
   /**
    * The type-level placeholder for an output inferred from the handler (`A`) that has no runtime
