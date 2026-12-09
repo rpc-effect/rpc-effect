@@ -22,7 +22,9 @@ it imports a router value; whatever that module imports ships with it.
   when the layer is built.
 - Giving a browser the service class ships its handlers and every module they import. That is safe
   for logic (secrets stay in server layers) but not for server-only imports such as a database
-  driver. A `make` that reads services or is asynchronous cannot run in the client at all.
+  driver. The synchronous APIs (`createClient(AppRouter, …)` and the rest) cannot run a `make`
+  that reads services or is asynchronous. A client that has those services can build the router with
+  `Router.buildService` first, but it then ships the handlers and their imports as well.
 - A hand-written contract can drift from the service. Share the schema values (`Post`,
   `PostNotFound`, middleware tags) from one module, and add the
   [compile-time check](#make-that-reads-services) the generated contract has.
