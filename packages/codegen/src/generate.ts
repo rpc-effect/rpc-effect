@@ -393,9 +393,14 @@ class References {
     this.ext = extensionStyle(routerFile);
   }
 
-  /** A fresh name (`__i0`, `__r1`, ...), never one a copied binding already has. */
+  /** Keep `names` (the module's router exports) out of `name` and copied bindings. */
+  reserve(names: ReadonlyArray<string>): void {
+    for (const name of names) this.generated.add(name);
+  }
+
+  /** A fresh name (`__i0`, `__r1`, ...), never one a copied binding or `reserve` already has. */
   name(prefix: string): string {
-    const taken = new Set(this.bindings.values());
+    const taken = new Set([...this.bindings.values(), ...this.generated]);
     let name: string;
     do name = `${prefix}${this.counter++}`;
     while (taken.has(name));
@@ -1274,6 +1279,9 @@ const emitModules = (
 ): Emitted | undefined => {
   const server = newModule(ctx, sf, 'server');
   const client = newModule(ctx, sf, 'client');
+  const exported = routers.map((router) => router.name);
+  server.refs.reserve(exported);
+  client.refs.reserve(exported);
   const reports: Array<ProcedureReport> = [];
   const startErrors = errors.length;
 
