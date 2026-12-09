@@ -42,4 +42,19 @@ describe('generated local names', () => {
     expect(client?.content).not.toMatch(/^const __r0\b/m);
     expect(typeCheck(dir)).toBe('');
   });
+
+  it('report an uncopyable root middleware as an error of its file', () => {
+    const local = generate({
+      project: path.join(dir, 'tsconfig.json'),
+      routers: [path.join(dir, 'localMiddleware.ts'), path.join(dir, 'exportName.ts')],
+      write: false,
+    });
+    expect(local.errors).toEqual([
+      expect.stringMatching(/localMiddleware\.ts.*Local is a class declared next to the router/),
+    ]);
+    expect(local.files.map((file) => path.basename(file.path))).toEqual([
+      'exportName.gen.ts',
+      'exportName.client.gen.ts',
+    ]);
+  });
 });

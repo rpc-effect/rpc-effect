@@ -400,10 +400,10 @@ class References {
 
   /** A fresh name (`__i0`, `__r1`, ...), never one a copied binding or `reserve` already has. */
   name(prefix: string): string {
-    const taken = new Set([...this.bindings.values(), ...this.generated]);
+    const taken = new Set(this.bindings.values());
     let name: string;
     do name = `${prefix}${this.counter++}`;
-    while (taken.has(name));
+    while (taken.has(name) || this.generated.has(name));
     this.generated.add(name);
     return name;
   }
@@ -1431,7 +1431,16 @@ const emitModules = (
       `export const ${router.name} = __Router.withSchemas(${server.refs.source(router.name)}, ${tree});`,
     );
     const record = clientRecord(router.root.record, router.root.middlewares, 1);
-    const mws = router.root.middlewares.map((m) => `.middleware(${client.refs.copy(m)})`).join('');
+    const mws = router.root.middlewares
+      .map((m) => {
+        try {
+          return `.middleware(${client.refs.copy(m)})`;
+        } catch (error) {
+          fail(m, error);
+          return '';
+        }
+      })
+      .join('');
     clientExports.push(`export const ${router.name} = __Router.make(${record})${mws};`);
   }
   if (errors.length > startErrors) return undefined;
