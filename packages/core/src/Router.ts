@@ -740,15 +740,14 @@ type FailureCheck<V, S, Path extends string> = S extends {
     >
     ? IsUnknownOrAny<Failures> extends true
       ? // Not recorded (an explicit `.error(...)`): an overriding `error` must still cover the
-        // declared one, or the overlay would replace it with a stale schema.
+        // declared one, or the overlay would replace it with a stale schema. A declared error is
+        // typed, so an old `defects` entry with its tag does not exempt it.
         S extends { readonly error: infer X extends Schema.Top }
-        ? [
-            UncoveredByEach<Error['Type'], X, Middleware['error']['Type'], Defects[number]>,
-          ] extends [never]
+        ? [UncoveredByEach<Error['Type'], X, Middleware['error']['Type'], never>] extends [never]
           ? unknown
           : FailureMessage<
               Path,
-              UncoveredByEach<Error['Type'], X, Middleware['error']['Type'], Defects[number]>
+              UncoveredByEach<Error['Type'], X, Middleware['error']['Type'], never>
             >
         : unknown
       : [

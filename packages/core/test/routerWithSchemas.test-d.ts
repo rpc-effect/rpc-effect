@@ -181,6 +181,9 @@ describe('Router.withSchemas failure check (`defects`)', () => {
     Router.withSchemas(explicit, {
       load: { error: Schema.Union([Gone, PostNotFound]), defects: [] },
     });
+    // An old `defects` entry with the declared error's tag does not exempt it.
+    // @ts-expect-error -- `Gone` is declared now; the stale `error` would replace it
+    Router.withSchemas(explicit, { load: { error: PostNotFound, defects: ['Gone'] } });
     // A `_tag: string` failure has no literal tag to list: it is not checked.
     const loose = Router.make({
       x: Procedure.query(() => Effect.fail({ _tag: 'dynamic' })),
