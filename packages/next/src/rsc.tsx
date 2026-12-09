@@ -9,10 +9,15 @@
  *
  * @since 0.1.0
  */
-import { createClient, localLink } from '@rpc-effect/client';
-import type { Client, HeadersOption } from '@rpc-effect/client';
+import { createClient, Link } from '@rpc-effect/client';
+import type {
+  Client,
+  CreateClientOptions,
+  HeadersOption,
+  MiddlewareOption,
+} from '@rpc-effect/client';
 import { Router, RpcTransportError } from '@rpc-effect/core';
-import type { Caller } from '@rpc-effect/server';
+import type { Caller, Handlers } from '@rpc-effect/server';
 import {
   createHydrationHelpers,
   createRpcOptionsProxy,
@@ -24,8 +29,9 @@ import type {
   RpcOptionsProxy,
 } from '@rpc-effect/tanstack-react-query';
 import type { DehydratedState, QueryClient } from '@tanstack/react-query';
-import { Effect, Stream } from 'effect';
-import type { Layer } from 'effect';
+import { Context, Effect, Layer, Stream } from 'effect';
+import { RpcClient, RpcServer } from 'effect/rpc';
+import type { Rpc, RpcGroup, RpcMessage } from 'effect/rpc';
 import * as React from 'react';
 import { makeQueryClient } from './queryClient.js';
 
@@ -47,21 +53,43 @@ export type CacheFn = <T>(fn: () => T) => () => T;
  * Runs the router in-process: no HTTP hop and no serialization between server components and
  * handlers. With this source `createRscHelpers` also returns a `caller`.
  *
+ * **Details**
+ *
+ * - For routers with `requiredForClient` middleware, provide the client middleware either via
+ *   `middleware` (with `handlers` providing `Handlers.Requirements<R>`) or bundled directly in
+ *   `handlers` (`Caller.Requirements<R>`). Omitting it from both is a type error.
+ *
  * @see {@link createRscHelpers}
  * @category options
  * @since 0.1.0
  */
-export interface RscHandlersSource<R extends Router.Any> {
-  /** Layer providing every handler of the router and its server middleware. */
-  readonly handlers: Layer.Layer<Caller.Requirements<R>, unknown>;
-  /**
-   * Rpc headers sent with every in-process call, a function is evaluated per call. Forward the
-   * incoming request's headers for middleware: `headers: async () => await headers()`.
-   */
-  readonly headers?: HeadersOption | undefined;
-  /** Client-side middleware layers (for middleware declared with `requiredForClient: true`). */
-  readonly middleware?: Layer.Layer<never, unknown> | undefined;
-}
+export type RscHandlersSource<R extends Router.Any> =
+  | ({
+      /** Layer providing every handler of the router and its server middleware. */
+      readonly handlers: Layer.Layer<Handlers.Requirements<R>, unknown>;
+      /**
+       * Rpc headers sent with every in-process call, a function is evaluated per call. Forward the
+       * incoming request's headers for middleware: `headers: async () => await headers()`.
+       */
+      readonly headers?: HeadersOption | undefined;
+    } & MiddlewareOption<R>)
+  | {
+      /**
+       * Layer providing every handler of the router, its server middleware, and any
+       * `requiredForClient` client middleware (`Caller.Requirements<R>`).
+       */
+      readonly handlers: Layer.Layer<Caller.Requirements<R>, unknown>;
+      /**
+       * Rpc headers sent with every in-process call, a function is evaluated per call. Forward the
+       * incoming request's headers for middleware: `headers: async () => await headers()`.
+       */
+      readonly headers?: HeadersOption | undefined;
+      /**
+       * Optional client-side middleware override; omit when `handlers` already provides every
+       * `requiredForClient` client middleware.
+       */
+      readonly middleware?: Layer.Layer<never, unknown> | undefined;
+    };
 
 /**
  * Calls the router through an existing client (e.g. `httpLink` to another service).
@@ -298,6 +326,9 @@ const callerFromClient = <R extends Router.Any>(router: R, client: Client<R>): C
  * - `client` and `caller` share one in-process runtime: the handler layer is built once, both
  *   send `headers`, and disposing either one disposes both.
  * - `keyPrefix` must match the `keyPrefix` of `createNextRpcClient` (both unset by default).
+ * - Routers with `requiredForClient` middleware require the client middleware layer in `middleware`
+ *   or already provided by `handlers` (`Caller.Requirements<R>`); omitting it from both is a type
+ *   error.
  *
  * **Example** (trpc/server.tsx, server only)
  *
@@ -379,40 +410,6 @@ const callerFromClient = <R extends Router.Any>(router: R, client: Client<R>): C
  * }
  * ```
  *
- * @see {@link createNextRpcClient} for the `HydrationBoundary` and `useRpc`
- * @see {@link makeQueryClient}
- * @category constructors
- * @since 0.1.0
- */
-export function createRscHelpers<
-  R extends Router.Any,
-  const P extends string | undefined = undefined,
->(
-  router: R,
-  source: RscHandlersSource<R>,
-  options?: RscHelpersOptions<P>,
-): RscHelpersWithCaller<R, P>;
-/**
- * Creates server-component helpers that call the router through an existing client (e.g.
- * `httpLink` to another service), instead of running it in-process.
- *
- * **When to use**
- *
- * Use it when the handlers live in another process. Prefer the `{ handlers }` overload when the
- * Next app owns the handlers: it avoids the HTTP hop and also returns a `caller`.
- *
- * **Details**
- *
- * - Same helpers as the `{ handlers }` overload, without `caller`.
- * - Values cross the wire with the procedures' schemas, so prefetched data are still class
- *   instances in the request's query client.
- *
- * **Gotchas**
- *
- * - The client is module-level and shared by all requests; it needs an absolute url on the
- *   server (`httpLink` has no origin to resolve a relative url against).
- * - The helpers never dispose the client.
- *
  * **Example** (trpc/server.tsx backed by a remote rpc service, server only)
  *
  * ```tsx
@@ -440,28 +437,6 @@ export function createRscHelpers<
  * );
  * ```
  *
- * @see {@link RscClientSource}
- * @category constructors
- * @since 0.1.0
- */
-export function createRscHelpers<
-  R extends Router.Any,
-  const P extends string | undefined = undefined,
->(router: R, source: RscClientSource<R>, options?: RscHelpersOptions<P>): RscHelpers<R, P>;
-/**
- * Creates the RSC helpers of a router service class with an in-process caller: the
- * `{ handlers }` overload for a router written as an Effect service.
- *
- * **When to use**
- *
- * Use when the router is a router service (`Context.Service` whose `make` returns `Procedure`
- * procedures): pass the class itself, and `Handlers.fromService(AppRouter)` as the handlers.
- *
- * **Details**
- *
- * - The class is normalised with `Router.from` (its `make` runs once per process); every type
- *   is computed from `Router.Of<typeof AppRouter>`, exactly as for the equivalent router.
- *
  * **Example** (RSC helpers of a router service)
  *
  * ```tsx
@@ -488,72 +463,94 @@ export function createRscHelpers<
  * const post = await caller.$promise.post.byId({ id: 1 }); // a Post instance
  * ```
  *
- * @see {@link RscHandlersSource}
+ * @see {@link createNextRpcClient} for the `HydrationBoundary` and `useRpc`
+ * @see {@link makeQueryClient}
  * @category constructors
  * @since 0.1.0
  */
-export function createRscHelpers<
-  X extends Router.Input,
-  const P extends string | undefined = undefined,
->(
-  router: X,
-  source: RscHandlersSource<Router.Of<NoInfer<X>>>,
-  options?: RscHelpersOptions<P>,
-): RscHelpersWithCaller<Router.Of<X>, P>;
+export const createRscHelpers: {
+  /**
+   * Runs the router in-process (`localLink`), with no HTTP hop, and also returns a direct
+   * `caller`.
+   */
+  <R extends Router.Any, const P extends string | undefined = undefined>(
+    router: R,
+    source: RscHandlersSource<R>,
+    options?: RscHelpersOptions<P>,
+  ): RscHelpersWithCaller<R, P>;
+  /**
+   * Calls the router through an existing client (e.g. `httpLink` to another service); no `caller`.
+   */
+  <R extends Router.Any, const P extends string | undefined = undefined>(
+    router: R,
+    source: RscClientSource<R>,
+    options?: RscHelpersOptions<P>,
+  ): RscHelpers<R, P>;
+  /**
+   * Runs a router service class in-process (`Handlers.fromService(AppRouter)`), returning a direct
+   * `caller`.
+   */
+  <X extends Router.Input, const P extends string | undefined = undefined>(
+    router: X,
+    source: RscHandlersSource<Router.Of<NoInfer<X>>>,
+    options?: RscHelpersOptions<P>,
+  ): RscHelpersWithCaller<Router.Of<X>, P>;
+  /**
+   * Calls a router service class through an existing client (`createClient(AppRouter, { link })`).
+   */
+  <X extends Router.Input, const P extends string | undefined = undefined>(
+    router: X,
+    source: RscClientSource<Router.Of<NoInfer<X>>>,
+    options?: RscHelpersOptions<P>,
+  ): RscHelpers<Router.Of<X>, P>;
+} =
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- all overloads normalise the input with `Router.from` and continue with that router, which is what `createRscHelpersFromInput` does; checking the overloads structurally against an implementation signature instantiates `Router.Of<Router.Input>` / `RscHandlersSource<Router.Any>`, which is too deep
+  ((
+    input: Router.Input,
+    source: RscHandlersSource<Router.Any> | RscClientSource<Router.Any>,
+    options?: RscHelpersOptions<string | undefined>,
+  ): unknown => {
+    const router: Router.Any = Router.from(input);
+    return createRscHelpersFor(router, source, options);
+  }) as unknown as typeof createRscHelpers;
+
+const ignoreMessage = (): Effect.Effect<void> => Effect.void;
+
 /**
- * Creates the RSC helpers of a router service class over an existing client: the `{ client }`
- * overload for a router written as an Effect service.
- *
- * **When to use**
- *
- * Use when the server components call a remote router service over HTTP: pass the class and a
- * client created with `createClient(AppRouter, { link })`.
- *
- * **Details**
- *
- * - The class is normalised with `Router.from`; types are computed from
- *   `Router.Of<typeof AppRouter>`. There is no `caller`.
- *
- * **Example** (RSC helpers of a router service over HTTP)
- *
- * ```tsx
- * import { createClient, httpLink } from '@rpc-effect/client';
- * import { Procedure } from '@rpc-effect/core';
- * import { createRscHelpers } from '@rpc-effect/next';
- * import { Context, Effect, Schema } from 'effect';
- *
- * class AppRouter extends Context.Service<AppRouter>()('AppRouter', {
- *   make: Effect.succeed({
- *     health: Procedure.output(Schema.Literal('ok')).query(() => Effect.succeed('ok' as const)),
- *   }),
- * }) {}
- *
- * const client = createClient(AppRouter, { link: httpLink({ url: 'https://api.example.com/rpc' }) });
- * export const { rpc, prefetch, HydrateClient } = createRscHelpers(AppRouter, { client });
- * prefetch(rpc.health.queryOptions());
- * ```
- *
- * @see {@link RscClientSource}
- * @category constructors
- * @since 0.1.0
+ * In-process link that builds `handlers` once and makes any client middleware already provided by
+ * `handlers` available to `RpcClient.makeNoSerialization`, while letting explicit `source.middleware`
+ * (in the outer context) take precedence.
  */
-export function createRscHelpers<
-  X extends Router.Input,
-  const P extends string | undefined = undefined,
->(
-  router: X,
-  source: RscClientSource<Router.Of<NoInfer<X>>>,
-  options?: RscHelpersOptions<P>,
-): RscHelpers<Router.Of<X>, P>;
-/** Implementation of the `createRscHelpers` overloads: normalises the router with `Router.from`. @internal */
-export function createRscHelpers(
-  input: Router.Input,
-  source: RscHandlersSource<Router.Any> | RscClientSource<Router.Any>,
-  options?: RscHelpersOptions<string | undefined>,
-): unknown {
-  const router: Router.Any = Router.from(input);
-  return createRscHelpersFor(router, source, options);
-}
+const rscLocalLink = <H,>(handlers: Layer.Layer<H, unknown>): Link<H> =>
+  Link.make(<Rpcs extends Rpc.Any>(group: RpcGroup.RpcGroup<Rpcs>) =>
+    Effect.gen(function* () {
+      const outer = yield* Effect.context();
+      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- passes the public `handlers` layer through unchanged: its construction error is `unknown` by design, matching `localLink`
+      const handlerContext = yield* Layer.build(Layer.orDie(handlers));
+      let toClient: (message: RpcMessage.FromServer<Rpcs>) => Effect.Effect<void> = ignoreMessage;
+      const server = yield* RpcServer.makeNoSerialization(group, {
+        disableFatalDefects: true,
+        onFromServer: (message) => toClient(message),
+      }).pipe(
+        Effect.provideContext(
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `RscHandlersSource` type-checks that `handlers` covers the router's handlers and server middleware
+          handlerContext as unknown as Context.Context<Rpc.ToHandler<Rpcs> | Rpc.Middleware<Rpcs>>,
+        ),
+      );
+      const clientContext = Context.merge(handlerContext, outer);
+      const { client, write } = yield* RpcClient.makeNoSerialization(group, {
+        supportsAck: true,
+        onFromClient: ({ message }) => server.write(0, message),
+      }).pipe(
+        Effect.provideContext(
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `RscHandlersSource` type-checks that `handlers` or `middleware` provides `Rpc.MiddlewareClient<Rpcs>`
+          clientContext as unknown as Context.Context<Rpc.MiddlewareClient<Rpcs>>,
+        ),
+      );
+      toClient = write;
+      return client;
+    }),
+  );
 
 /** `createRscHelpers` for a router. */
 const createRscHelpersFor = <R extends Router.Any, const P extends string | undefined = undefined>(
@@ -570,13 +567,14 @@ const createRscHelpersFor = <R extends Router.Any, const P extends string | unde
   if ('client' in source) {
     client = source.client;
   } else {
-    client = createClient(router, {
+    client = createClient<R>(router, {
       // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- passes the public `handlers` layer through unchanged: its construction error is `unknown` by design, matching `localLink`'s own option
-      link: localLink({ handlers: source.handlers }),
+      link: rscLocalLink(source.handlers),
       ...(source.headers !== undefined && { headers: source.headers }),
       // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- the public `middleware` option accepts any layer error, as `createClient`'s own option does
       ...(source.middleware !== undefined && { middleware: source.middleware }),
-    });
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `RscHandlersSource<R>` checks that required client middleware is supplied by either `source.middleware` or `source.handlers` (which `rscLocalLink` forwards to the client)
+    } as CreateClientOptions<R>);
     caller = callerFromClient(router, client);
   }
 

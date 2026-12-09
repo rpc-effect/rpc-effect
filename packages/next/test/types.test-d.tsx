@@ -1,9 +1,10 @@
 // Type tests: Next.js route handler compatibility, server action input/output/error types.
-import { Procedure, Router } from '@rpc-effect/core';
+import { Procedure, query, Router } from '@rpc-effect/core';
 import type { ClientError, RpcDefect, RpcInterrupted, RpcTransportError } from '@rpc-effect/core';
 import { Handlers } from '@rpc-effect/server';
-import { Context, Effect, Schema } from 'effect';
+import { Context, Effect, Layer, Schema } from 'effect';
 import type { Exit } from 'effect';
+import { RpcMiddleware } from 'effect/rpc';
 import type { NextRequest } from 'next/server.js'; // NodeNext ESM: next has no `exports` map
 import { describe, expectTypeOf, test } from 'vite-plus/test';
 import {
@@ -184,5 +185,99 @@ describe('RSC helpers', () => {
     const plain = createNextRpcClient(appRouter);
     const plainRsc = createRscHelpers(appRouter, { handlers });
     expectTypeOf<ReturnType<typeof plain.useRpc>>().toEqualTypeOf<typeof plainRsc.rpc>();
+  });
+
+  test('requiredForClient middleware is enforced on createNextRpcClient and createRscHelpers', () => {
+    class Unauthorized extends Schema.TaggedError<Unauthorized>()('Unauthorized', {}) {}
+    class Token extends RpcMiddleware.Service<Token>()('Token', {
+      error: Unauthorized,
+      requiredForClient: true,
+    }) {}
+    class Other extends RpcMiddleware.Service<Other>()('Other', { requiredForClient: true }) {}
+
+    const guardedRouter = Router.make({
+      secret: query({ success: Schema.String }).middleware(Token),
+    });
+    class GuardedService extends Context.Service<GuardedService>()('GuardedService', {
+      make: Effect.succeed({
+        secret: Procedure.output(Schema.String)
+          .query(() => Effect.succeed('ok'))
+          .middleware(Token),
+      }),
+    }) {}
+
+    const TokenServer = Layer.succeed(Token)((effect) => effect);
+    const TokenClient = RpcMiddleware.layerClient(Token, ({ request, next }) => next(request));
+    const OtherClient = RpcMiddleware.layerClient(Other, ({ request, next }) => next(request));
+    const guardedHandlers = Layer.merge(
+      Handlers.make(guardedRouter, { secret: () => Effect.succeed('ok') }),
+      TokenServer,
+    );
+    const guardedServiceHandlers = Layer.merge(Handlers.fromService(GuardedService), TokenServer);
+
+    // createNextRpcClient: omitting options or middleware is a type error
+    // @ts-expect-error - options (with middleware) is required for guardedRouter
+    createNextRpcClient(guardedRouter);
+    // @ts-expect-error - middleware is required
+    createNextRpcClient(guardedRouter, { url: '/api/rpc' });
+    // @ts-expect-error - wrong middleware layer
+    createNextRpcClient(guardedRouter, { middleware: OtherClient });
+
+    const okClient = createNextRpcClient(guardedRouter, {
+      middleware: TokenClient,
+      keyPrefix: 'sec',
+    });
+    expectTypeOf<ReturnType<typeof okClient.useRpc>['secret']['~types']['error']>().toEqualTypeOf<
+      ClientError<Unauthorized>
+    >();
+
+    // Router service preserves middleware requirement and router-service inference
+    // @ts-expect-error - options (with middleware) is required for GuardedService
+    createNextRpcClient(GuardedService);
+    // @ts-expect-error - middleware is required for GuardedService
+    createNextRpcClient(GuardedService, { url: '/api/rpc' });
+    const okServiceClient = createNextRpcClient(GuardedService, {
+      middleware: TokenClient,
+      keyPrefix: 'svc',
+    });
+    expectTypeOf<
+      ReturnType<typeof okServiceClient.useRpc>['secret']['~types']['error']
+    >().toEqualTypeOf<ClientError<Unauthorized>>();
+
+    // Router requiring no client middleware keeps options optional
+    createNextRpcClient(appRouter);
+    createNextRpcClient(appRouter, { url: '/api/rpc' });
+
+    // createRscHelpers: omitting client middleware from both handlers and middleware is a type error
+    // @ts-expect-error - client middleware missing from both handlers and middleware
+    createRscHelpers(guardedRouter, { handlers: guardedHandlers });
+    // @ts-expect-error - wrong client middleware
+    createRscHelpers(guardedRouter, { handlers: guardedHandlers, middleware: OtherClient });
+    // Valid: separate handlers + middleware
+    const rscSeparate = createRscHelpers(
+      guardedRouter,
+      { handlers: guardedHandlers, middleware: TokenClient },
+      { keyPrefix: 'sec' },
+    );
+    expectTypeOf<ReturnType<typeof okClient.useRpc>>().toEqualTypeOf<typeof rscSeparate.rpc>();
+    // Valid: handlers layer already provides Caller.Requirements (including TokenClient)
+    const rscCombined = createRscHelpers(guardedRouter, {
+      handlers: Layer.merge(guardedHandlers, TokenClient),
+    });
+    expectTypeOf(rscCombined.caller.$promise.secret).returns.toEqualTypeOf<Promise<string>>();
+    // Valid: { client } source uses an already-typed client
+    const rscFromClient = createRscHelpers(guardedRouter, { client: okClient.createClient() });
+    expectTypeOf(rscFromClient).not.toHaveProperty('caller');
+
+    // Router service with createRscHelpers
+    // @ts-expect-error - client middleware missing for GuardedService
+    createRscHelpers(GuardedService, { handlers: guardedServiceHandlers });
+    createRscHelpers(GuardedService, {
+      handlers: guardedServiceHandlers,
+      middleware: TokenClient,
+    });
+    createRscHelpers(GuardedService, {
+      handlers: Layer.merge(guardedServiceHandlers, TokenClient),
+    });
   });
 });

@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 // React Server Components helpers (tRPC's `trpc/server.tsx`): per-request query client, in-process
 // prefetch, Schema-aware `HydrateClient`.
-import { RpcDefect } from '@rpc-effect/core';
-import { Cause, Effect } from 'effect';
+import { query as defineQuery, Router, RpcDefect } from '@rpc-effect/core';
+import { Handlers } from '@rpc-effect/server';
+import { Cause, Effect, Layer, Schema } from 'effect';
+import { Headers as HttpHeaders } from 'effect/http';
+import { RpcMiddleware } from 'effect/rpc';
 import { hydrate } from '@rpc-effect/tanstack-react-query';
 import { testServerAndClient } from '@rpc-effect/test-utils';
 import {
@@ -277,5 +280,79 @@ describe('createRscHelpers', () => {
     await settled(getQueryClient());
     expect(getQueryClient().getQueryData(rpc.post.byId.queryKey({ id: 1 }))).toBeInstanceOf(Post);
     expect(JSON.stringify(dehydrate())).toContain('"createdAt":"2026-01-02T03:04:05.000Z"');
+  });
+
+  test('runs requiredForClient middleware from middleware option or bundled in handlers (building handlers once)', async () => {
+    class Unauthorized extends Schema.TaggedError<Unauthorized>()('Unauthorized', {}) {}
+    class Token extends RpcMiddleware.Service<Token>()('Token', {
+      error: Unauthorized,
+      requiredForClient: true,
+    }) {}
+
+    const guardedRouter = Router.make({
+      secret: defineQuery({ success: Schema.String }).middleware(Token),
+    });
+
+    const tokenClient = (token: string) =>
+      RpcMiddleware.layerClient(Token, ({ request, next }) =>
+        next({
+          ...request,
+          headers: HttpHeaders.set(request.headers, 'authorization', `Bearer ${token}`),
+        }),
+      );
+
+    let builds = 0;
+    const makeGuardedHandlers = () =>
+      Layer.merge(
+        Layer.unwrap(
+          Effect.sync(() => {
+            builds++;
+            return Handlers.make(guardedRouter, {
+              secret: (_input, { headers }) =>
+                Effect.succeed(headers['authorization'] ?? 'missing'),
+            });
+          }),
+        ),
+        Layer.succeed(Token)((effect, { headers }) =>
+          headers['authorization']?.startsWith('Bearer ') === true
+            ? effect
+            : Effect.fail(new Unauthorized()),
+        ),
+      );
+
+    // 1. Separate handlers + middleware
+    const separate = createRscHelpers(
+      guardedRouter,
+      { handlers: makeGuardedHandlers(), middleware: tokenClient('sep') },
+      { cache: requestScopes().cache },
+    );
+    expect(await separate.caller.$promise.secret()).toBe('Bearer sep');
+    expect(builds).toBe(1);
+    await separate.client.dispose();
+
+    // 2. Handlers layer already includes the client middleware (middleware option omitted)
+    builds = 0;
+    const bundled = createRscHelpers(
+      guardedRouter,
+      { handlers: Layer.merge(makeGuardedHandlers(), tokenClient('bundled')) },
+      { cache: requestScopes().cache },
+    );
+    expect(await bundled.caller.$promise.secret()).toBe('Bearer bundled');
+    expect(builds).toBe(1);
+    await bundled.client.dispose();
+
+    // 3. Explicit middleware overrides one bundled inside handlers
+    builds = 0;
+    const overridden = createRscHelpers(
+      guardedRouter,
+      {
+        handlers: Layer.merge(makeGuardedHandlers(), tokenClient('bundled')),
+        middleware: tokenClient('override'),
+      },
+      { cache: requestScopes().cache },
+    );
+    expect(await overridden.caller.$promise.secret()).toBe('Bearer override');
+    expect(builds).toBe(1);
+    await overridden.client.dispose();
   });
 });
