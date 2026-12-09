@@ -1,7 +1,7 @@
 // The generator recognises `Procedure`, `Router`, `query` and `Effect` by symbol, not spelling:
 // aliased imports (`Procedure as Proc`) and namespace imports (`Core.Procedure`) are read like
 // the plain names.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { generate } from '../src/index.js';
@@ -90,6 +90,32 @@ describe('aliased and namespace imports', () => {
       generate({ project: path.join(dir, 'tsconfig.json'), routers: [sameName], write: false })
         .errors,
     ).toEqual([expect.stringMatching(/samename\.ts:3: cannot read this router entry statically/)]);
+    // A local `query` in a directory whose package.json has no `name`.
+    mkdirSync(path.join(dir, 'unnamed'), { recursive: true });
+    writeFileSync(
+      path.join(dir, 'unnamed', 'package.json'),
+      '{ "private": true, "type": "module" }\n',
+    );
+    writeFileSync(
+      path.join(dir, 'unnamed', 'factories.ts'),
+      readFileSync(path.join(dir, 'factories.ts'), 'utf8'),
+    );
+    const unnamed = path.join(dir, 'unnamedrouter.ts');
+    writeFileSync(
+      unnamed,
+      [
+        "import { Router } from '@rpc-effect/core';",
+        "import { query } from './unnamed/factories.js';",
+        'export const UnnamedRouter = Router.make({ odd: query() });',
+        '',
+      ].join('\n'),
+    );
+    expect(
+      generate({ project: path.join(dir, 'tsconfig.json'), routers: [unnamed], write: false })
+        .errors,
+    ).toEqual([
+      expect.stringMatching(/unnamedrouter\.ts:3: cannot read this router entry statically/),
+    ]);
     // Another package's export imported under a core constructor's name.
     const borrowed = path.join(dir, 'borrowed.ts');
     writeFileSync(

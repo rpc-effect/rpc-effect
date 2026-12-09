@@ -252,16 +252,19 @@ const packageOfExport = (name: string): string =>
  * are `Procedure`; a re-exported namespace such as `Effect` from 'effect', renamed by a barrel or
  * not, is named by its module's file), and the package that declares it. A property or method
  * (`helpers.query`) is no export. A plain identifier the checker cannot resolve counts as
- * written, with no package.
+ * written (`resolved: false`); a resolved one whose package has no `name` matches nothing.
  */
 const exportOf = (
   ctx: Ctx,
   node: Node,
-): { readonly name: string; readonly pkg: string | undefined } | undefined => {
+):
+  | { readonly name: string; readonly pkg: string | undefined; readonly resolved: boolean }
+  | undefined => {
   const at = isPropertyAccessExpression(node) ? node.name : node;
   if (!isIdentifier(at)) return undefined;
   const symbol = ctx.checker.getSymbolAtLocation(at);
-  if (symbol === undefined) return at === node ? { name: at.text, pkg: undefined } : undefined;
+  if (symbol === undefined)
+    return at === node ? { name: at.text, pkg: undefined, resolved: false } : undefined;
   const resolved = symbol.flags & SymbolFlags.Alias ? ctx.checker.getAliasedSymbol(symbol) : symbol;
   if (resolved.flags & (SymbolFlags.Property | SymbolFlags.Method)) return undefined;
   const target = resolved.declarations[0]?.resolve(ctx.project);
@@ -271,7 +274,7 @@ const exportOf = (
     resolved.flags & SymbolFlags.ValueModule && isSourceFile(target)
       ? path.basename(target.fileName).replace(/\.d\.[cm]?ts$|\.[cm]?[jt]s$/, '')
       : resolved.name;
-  return { name, pkg };
+  return { name, pkg, resolved: true };
 };
 
 /**
@@ -284,7 +287,8 @@ const refersTo = (ctx: Ctx, node: Node, name: string): boolean => {
   return (
     found !== undefined &&
     found.name === name &&
-    (found.pkg === undefined || found.pkg === packageOfExport(name))
+    // A resolved symbol must come from its package; only an unresolved name counts as written.
+    (found.resolved ? found.pkg === packageOfExport(name) : true)
   );
 };
 
