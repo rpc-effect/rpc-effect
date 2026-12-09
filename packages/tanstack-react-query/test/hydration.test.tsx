@@ -500,8 +500,15 @@ describe('hydrate', () => {
     const plainKey = [['plain'], { type: 'query' }] as const;
     serverQc.setQueryData(infiniteKey, { pages: ['ok'], pageParams: [undefined] });
     serverQc.setQueryData(plainKey, 'kept');
+    // A pending prefetch is omitted too, not handed over with a promise that rejects later.
+    const pendingKey = [['symbolCursor'], { input: {}, type: 'infinite' }] as const;
+    void serverQc.prefetchInfiniteQuery({
+      queryKey: pendingKey,
+      queryFn: () => new Promise<string>(() => {}),
+      initialPageParam: undefined,
+    });
 
-    const state = symbolHelpers.dehydrate(serverQc);
+    const state = symbolHelpers.dehydrate(serverQc, { shouldDehydrateQuery: () => true });
 
     expect(state.queries.map((dehydrated) => dehydrated.queryKey)).toEqual([plainKey]);
     serverQc.clear();

@@ -461,8 +461,6 @@ export const dehydrate = (
       ];
     }
     const { info, type } = found;
-    // Built per page param (cached per procedure), so a cursor schema without a codec fails
-    // inside the per-query `try` below and omits this query only.
     const encode = (data: unknown): unknown =>
       serializeData(
         mapData(
@@ -476,6 +474,9 @@ export const dehydrate = (
     // Included by a custom `shouldDehydrateQuery` although errors are not to be dehydrated.
     if (error !== null && !dehydrateErrors) return [];
     try {
+      // Built (and cached) here, so a cursor schema without a codec omits this query only, even
+      // when it is still pending and its data would be encoded later through the promise.
+      if (type === 'infinite') pageParamCodecOf(info.rpc);
       const encodedError = error === null ? undefined : encodeError(info.rpc, error);
       const marker: EncodedMarker = {
         type,
@@ -541,6 +542,7 @@ const decodeState = (
         (param) => pageParamCodecOf(info.rpc).decode(param),
       );
     try {
+      if (marker.type === 'infinite') pageParamCodecOf(info.rpc);
       const { data, error } = plain.state;
       const decodedError =
         marker.error !== undefined && error !== null
