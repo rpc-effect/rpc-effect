@@ -503,7 +503,7 @@ describe('hydrate', () => {
 
     const state = symbolHelpers.dehydrate(serverQc);
 
-    expect(state.queries.map((query) => query.queryKey)).toEqual([plainKey]);
+    expect(state.queries.map((dehydrated) => dehydrated.queryKey)).toEqual([plainKey]);
     serverQc.clear();
   });
 
