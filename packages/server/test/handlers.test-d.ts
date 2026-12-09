@@ -99,6 +99,13 @@ describe('Handlers.make types', () => {
       byId: ({ id }) => find(id).pipe(Effect.catchTag('Missing', () => Effect.succeed(ada()))),
     });
     expectTypeOf<Layer.Services<typeof flatPiped>>().toEqualTypeOf<Users>();
+    // A record typed with an index signature keeps the services of the handler for each tag.
+    type ById = (payload: { readonly id: string }) => Effect.Effect<User, never, Users>;
+    const byId: ById = ({ id }) =>
+      find(id).pipe(Effect.catchTag('Missing', () => Effect.succeed(ada())));
+    const indexed: { readonly byId: ById; readonly [tag: string]: ById } = { byId };
+    const flatIndexed = Handlers.flat(contract, indexed);
+    expectTypeOf<Layer.Services<typeof flatIndexed>>().toEqualTypeOf<Users>();
   });
 
   it('make and flat reject a router whose inferred outputs have no schema', () => {

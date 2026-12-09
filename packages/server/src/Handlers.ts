@@ -234,12 +234,14 @@ export declare namespace Handlers {
   /**
    * The services required by a tag-keyed handler record `H` for the rpcs `Rpcs` (what
    * `Handlers.flat` leaves as layer requirements): `RpcGroup.HandlersServices`, except that a
-   * handler whose services were inferred as `any` contributes {@link ServicesLostToAny}.
+   * handler whose services were inferred as `any` contributes {@link ServicesLostToAny}. It reads
+   * `H` at each of the router's tags, so a record typed with an index signature
+   * (`{ byId: F; [tag: string]: F }`) still contributes each tag's handler services.
    *
    * @since 0.2.0
    */
-  export type FlatServices<Rpcs extends Rpc.Any, H> = keyof H extends infer K
-    ? K extends keyof H & Rpcs['_tag']
+  export type FlatServices<Rpcs extends Rpc.Any, H> = Rpcs['_tag'] extends infer K
+    ? K extends Rpcs['_tag'] & keyof H
       ? IsAny<HandlerResultServices<H[K]>> extends true
         ? ServicesLostToAny<K>
         : RpcGroup.HandlerServices<Rpcs, K, H[K]>
