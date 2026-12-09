@@ -512,7 +512,7 @@ describe('hydrate', () => {
     const failedKey = [['symbolCursor'], { input: { failed: true }, type: 'infinite' }] as const;
     await serverQc.prefetchInfiniteQuery({
       queryKey: failedKey,
-      queryFn: () => Promise.reject(new RpcDefect({ message: 'down' })),
+      queryFn: () => Promise.reject(new RpcDefect({ message: 'down', cause: undefined })),
       initialPageParam: undefined,
       retry: false,
     });
