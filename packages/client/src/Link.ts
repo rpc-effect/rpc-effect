@@ -212,10 +212,28 @@ const httpClientLayer = (
   options: HttpLinkOptions,
 ): Layer.Layer<HttpClient.HttpClient> => {
   const { headers, fetch } = options;
-  const fetchLayer =
-    fetch === undefined
-      ? FetchHttpClient.layer
-      : FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(fetch)));
+  // Every request also listens to a signal aborted when the client's layer is released, so
+  // `client.dispose()` ends the requests still open. A batched POST runs outside its callers, and
+  // its own abort depends on the protocol's per-client fiber having started, which a client that
+  // never needed a response may not have done by the time it is disposed.
+  const abortOnRelease = Layer.effect(FetchHttpClient.Fetch)(
+    Effect.map(
+      Effect.acquireRelease(
+        Effect.sync(() => new AbortController()),
+        (released) => Effect.sync(() => released.abort()),
+      ),
+      (released): typeof globalThis.fetch =>
+        (input, init) =>
+          (fetch ?? globalThis.fetch)(input, {
+            ...init,
+            signal:
+              init?.signal === undefined || init.signal === null
+                ? released.signal
+                : AbortSignal.any([init.signal, released.signal]),
+          }),
+    ),
+  );
+  const fetchLayer = FetchHttpClient.layer.pipe(Layer.provide(abortOnRelease));
   return Layer.effect(HttpClient.HttpClient)(
     Effect.gen(function* () {
       const ok = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
