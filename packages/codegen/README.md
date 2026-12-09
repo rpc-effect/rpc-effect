@@ -177,7 +177,8 @@ Do not use it for routers whose procedures all have `.output(...)` (nothing to i
   so a handler that starts failing with a literal `_tag` that is not in `error`, its middleware's
   errors or `defects` is a compile error too (`the error schema of '<path>' does not cover what
   its handler fails with (Forbidden)`). Failures that are not schema classes and have no literal tag (a raw `Error`, `_tag: string`,
-  `Http${number}`) are not checked: they are defects, and the command prints a `note:` for them.
+  `Http${number}`) are not checked: they are defects, and when errors are inferred (no `.error(...)`) the command
+  prints a `note:` for them.
 - `Procedure`, `Router`, `query` / `mutation` / `subscription` and `Effect` are recognised by
   symbol: aliased imports (`import { Procedure as Proc }`) and namespace imports
   (`Core.Procedure`) work. Only what `@rpc-effect/core` / `effect` declare counts: a same-named

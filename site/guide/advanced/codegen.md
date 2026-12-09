@@ -102,8 +102,8 @@ The generated modules are a snapshot of the handler types. Three checks catch a 
 The type checks cover what changes the wire contract. `--check` also catches changes that only
 show in the generated files (an error the handler no longer throws, output from a newer generator):
 run it in CI. A new failure that is not a schema class and has a non-literal `_tag` (`string`,
-`Http${number}`) changes neither: it reaches clients as `RpcDefect`, and the command prints a
-`note:` for it. A schema class joins the generated `error` schema, so `--check` sees it.
+`Http${number}`) changes neither: it reaches clients as `RpcDefect`, and when the procedure's
+errors are inferred (no `.error(...)`) the command prints a `note:` for it. A schema class joins the generated `error` schema, so `--check` sees it.
 
 For a procedure whose errors are inferred (no `.error(...)`), the command also prints a `note:` for
 every failure that is not a schema class (`'create' can
