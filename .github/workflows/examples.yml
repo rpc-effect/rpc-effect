@@ -26,12 +26,12 @@ jobs:
       matrix:
         app: [next, start, electron]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Version comes from the `packageManager` field in package.json.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -66,7 +66,7 @@ jobs:
 
       - name: Cache the Electron binary
         if: matrix.app == 'electron'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/electron
           key: electron-${{ runner.os }}-${{ steps.electron.outputs.version }}
@@ -99,7 +99,7 @@ jobs:
       # `pnpm exec playwright show-trace <trace.zip>`.
       - name: Upload report and traces
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: examples-${{ matrix.app }}-playwright
           path: |
