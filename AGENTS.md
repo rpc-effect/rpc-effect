@@ -106,7 +106,8 @@ Handle recursive collection aliases (`type Tree = ReadonlyArray<Tree>`) without 
 - The body lands verbatim in `CHANGELOG.md`: one or two sentences, present tense, describing the
   effect a package user sees, with code in backticks.
 - One changeset per logical change. When the PR already has one, edit it as the change evolves.
-- Check: `pnpm changeset status --verbose` shows your file under each package it should bump.
+- Check: `pnpm changeset status --verbose` shows your file under each package you listed;
+  automatically bumped dependents appear with no file.
 
 ## Review checklist
 
