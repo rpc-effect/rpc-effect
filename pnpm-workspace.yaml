@@ -27,12 +27,12 @@ catalog:
   '@tanstack/react-router': ^1.171.0
   electron: ^45.6.1
   '@playwright/test': ^1.65.2
-  vite-plus: 1.6.0
+  vite-plus: 1.10.0
   unplugin: ^3.7.0
-  rollup: ^4.70.0
+  rollup: ^4.70.1
   esbuild: ^0.28.2
   '@effect/language-service': ^0.87.5
-  '@effect/tsgo': 0.74.2
+  '@effect/tsgo': 0.76.2
   vitepress: 1.6.4
   vue: ^3.5.47
   '@fontsource/inter': ^5.3.1
@@ -41,10 +41,13 @@ catalog:
   '@changesets/changelog-github': ^2.0.1
 
 overrides:
-  vite: npm:@voidzero-dev/vite-plus-core@1.6.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
   # VitePress 1.x needs real Vite 5 (esbuild-based); scoped so packages keep Vite+.
   'vitepress>vite': ^5.4.21
-  vitest: 5.1.0
+  vitest: 5.1.2
+  # vite-plus 1.10.0 pins tsrs 7.1.0-rc.1, which @effect/tsgo 0.76.2 cannot patch (it ships
+  # 7.1.0-beta.tsrs4, -beta.tsrs7 and -rc.2). Drop once vite-plus pins a tsrs @effect/tsgo supports.
+  tsrs: 7.1.0-rc.2
 
 allowBuilds:
   # esbuild (pulled in by VitePress via Vite 5) installs its platform binary in postinstall.
@@ -56,3 +59,23 @@ allowBuilds:
   # ERR_PNPM_IGNORED_BUILDS in this workspace without it; the cause is pnpm's build detection, not
   # a script we need.
   electron: true
+
+minimumReleaseAgeExclude:
+  - '@effect/tsgo-darwin-arm64@0.76.2'
+  - '@effect/tsgo-darwin-x64@0.76.2'
+  - '@effect/tsgo-linux-arm64@0.76.2'
+  - '@effect/tsgo-linux-arm@0.76.2'
+  - '@effect/tsgo-linux-x64@0.76.2'
+  - '@effect/tsgo-win32-arm64@0.76.2'
+  - '@effect/tsgo-win32-x64@0.76.2'
+  - '@effect/tsgo@0.76.2'
+  - '@voidzero-dev/vite-plus-core@8.4.2000'
+  - '@voidzero-dev/vite-plus-darwin-arm64@1.10.0'
+  - '@voidzero-dev/vite-plus-darwin-x64@1.10.0'
+  - '@voidzero-dev/vite-plus-linux-arm64-gnu@1.10.0'
+  - '@voidzero-dev/vite-plus-linux-arm64-musl@1.10.0'
+  - '@voidzero-dev/vite-plus-linux-x64-gnu@1.10.0'
+  - '@voidzero-dev/vite-plus-linux-x64-musl@1.10.0'
+  - '@voidzero-dev/vite-plus-win32-arm64-msvc@1.10.0'
+  - '@voidzero-dev/vite-plus-win32-x64-msvc@1.10.0'
+  - vite-plus@1.10.0

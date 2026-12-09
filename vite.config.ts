@@ -1,7 +1,7 @@
 import { recommended as effectRecommended } from '@effect/tsgo/oxlint-presets';
 import { defineConfig } from 'vite-plus';
 
-// Root Vite+ config: shared lint (Oxlint + tsgolint type-check), format (Oxfmt),
+// Root Vite+ config: shared lint (Oxlint + tsrs type-check), format (Oxfmt),
 // and cached workspace tasks. Package-level vite.config.ts files only hold
 // Vitest configuration; lint/fmt are root-only by design (see docs/guide/monorepo).
 export default defineConfig({
@@ -77,12 +77,14 @@ export default defineConfig({
       },
       {
         // Documentation samples show values as bare expressions (`post.slug; // "hello"`), log
-        // with console, declare values only to display them, and demonstrate a reserved key.
+        // with console, declare values only to display them (`void [App, Layer];`), and
+        // demonstrate a reserved key.
         files: ['site/snippets/**'],
         rules: {
           'no-console': 'off',
           'no-unused-expressions': 'off',
           'no-unused-vars': 'off',
+          'typescript/no-meaningless-void-operator': 'off',
           'unicorn/no-thenable': 'off',
         },
       },
@@ -101,6 +103,9 @@ export default defineConfig({
         rules: {
           'no-console': 'off',
           'vitest/no-disabled-tests': 'error',
+          // `void rpc.post.byId.mutationKey;` marks a value as used, often on a `@ts-expect-error`
+          // line that proves a property does not type-check.
+          'typescript/no-meaningless-void-operator': 'off',
           // Tests build ad-hoc layers and effects with unknown channels on purpose.
           'effecttsgo/any-unknown-in-error-context': 'off',
           'effecttsgo/unsafe-effect-type-assertion': 'off',
@@ -115,6 +120,7 @@ export default defineConfig({
           'effecttsgo/floating-effect': 'off',
           'effecttsgo/missing-layer-context': 'off',
           'effecttsgo/missing-effect-error': 'off',
+          'typescript/no-unsafe-class-instance-assignment': 'off',
         },
       },
     ],

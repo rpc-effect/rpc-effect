@@ -83,7 +83,7 @@ New or changed exports follow [`docs/jsdoc-style.md`](docs/jsdoc-style.md).
 ## Toolchain
 
 This repository uses [Vite+](https://viteplus.dev) (`vp`) as the single toolchain entry point,
-TypeScript 7 (`tsgo`) for type-checking, Oxlint (type-aware via tsgolint, plus the Effect rules of
+TypeScript 7 (`tsgo`) for type-checking, Oxlint (type-aware via tsrs, plus the Effect rules of
 [`@effect/tsgo`](https://github.com/Effect-TS/tsgo)) for linting and Oxfmt for formatting. `pnpm check`
 runs `effect-tsgo vp check`, which loads the Effect-patched Oxlint binding; plain `vp check` cannot
 load the `effecttsgo` plugin. Development and CI use Node 24 from `.nvmrc`; the library supports
@@ -140,7 +140,7 @@ and never published.
 ### Layout
 
 ```
-vite.config.ts        # root: lint (Oxlint + tsgolint), fmt (Oxfmt), cached tasks — the only lint/fmt config
+vite.config.ts        # root: lint (Oxlint + tsrs), fmt (Oxfmt), cached tasks — the only lint/fmt config
 tsconfig.base.json    # shared strict TS options (NodeNext, verbatimModuleSyntax, exactOptionalPropertyTypes)
 tsconfig.json         # solution file with project references for tsgo --build
 pnpm-workspace.yaml   # workspace globs, dependency catalog, vite/vitest overrides required by Vite+

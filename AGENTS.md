@@ -35,8 +35,11 @@ Lint runs Oxlint with the Effect rules (`effecttsgo/*`, recommended preset of
 [`@effect/tsgo`](https://github.com/Effect-TS/tsgo)). Those rules need the Effect-patched Oxlint
 binding, so always lint through the wrapper: `pnpm check` / `pnpm lint` (= `effect-tsgo vp check` /
 `effect-tsgo vp lint`). Plain `vp check` / `vp lint` fail with `Unknown plugin: 'effecttsgo'`.
-Keep `vite-plus` on a release whose bundled `oxlint` / `oxlint-tsgolint` versions `@effect/tsgo`
-supports (see its README) and bump both together.
+Keep `vite-plus` on a release whose bundled `oxlint` and `tsrs` versions `@effect/tsgo` supports
+(see its README; `pnpm-workspace.yaml` overrides `tsrs` when they disagree) and bump them together.
+`tsconfig.base.json` sets `"diagnostics": false` on the `@effect/language-service` plugin: with it on,
+the type check reports every Effect rule again as `typescript(TS377xxx)`, which the `effecttsgo/*`
+settings and `oxlint-disable` comments do not reach.
 
 Warnings fail the lint (`--deny-warnings`). Fix the code; when a flagged construct is intentional
 (proxy type erasure), disable that one line with a reason:

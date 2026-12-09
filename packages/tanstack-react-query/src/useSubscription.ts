@@ -217,6 +217,7 @@ export const useSubscription = <TOutput, TError>(
   type $Result = RpcSubscriptionResult<TOutput, TError>;
 
   const optsRef = React.useRef(opts);
+  // oxlint-disable-next-line react/refs -- latest-callbacks ref: subscription callbacks read the newest `opts` without restarting
   optsRef.current = opts;
 
   const trackedProps = React.useRef(new Set<keyof $Result>());
@@ -236,6 +237,7 @@ export const useSubscription = <TOutput, TError>(
     currentSubscriptionRef.current();
     currentSubscriptionRef.current = () => {};
     const updateState = updateStateRef.current;
+    // oxlint-disable-next-line react/immutability, react/memo-dependencies -- `reset` runs after render (effect or user call), when the binding is initialized; it re-arms itself
     updateState(() => initialState(enabled, reset));
     if (!enabled) return;
     const unsubscribe = optsRef.current.subscribe({
@@ -277,12 +279,15 @@ export const useSubscription = <TOutput, TError>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryHash, enabled, client]);
 
+  // oxlint-disable-next-line react/refs -- lazy one-time init of the mutable result that tracked props read from
   if (resultRef.current === null) resultRef.current = initialState(enabled, reset);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `current` was set just above and is never reset to `null`
   const latest = resultRef as React.RefObject<$Result>;
 
+  // oxlint-disable-next-line react/refs -- one-time initializer: the proxy reads the ref's latest `current` on each property access
   const [state, setState] = React.useState<$Result>(() => trackResult(latest, addTrackedProp));
 
+  // oxlint-disable-next-line react/refs -- latest-callback ref: `reset` and the effect call the newest updater
   updateStateRef.current = (update) => {
     const prev = latest.current;
     const next = update(prev);
@@ -298,6 +303,7 @@ export const useSubscription = <TOutput, TError>(
   };
 
   // `reset` changes with the input / `enabled`: expose the current one.
+  // oxlint-disable-next-line react/refs -- the result object is mutable by design (tracked props); `reset` must follow the input
   (latest.current as Mutable<$Result>).reset = reset;
 
   React.useEffect(() => {
