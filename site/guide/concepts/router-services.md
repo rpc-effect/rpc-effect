@@ -211,7 +211,8 @@ one to decode it. [`@rpc-effect/codegen`](../advanced/codegen) reads each handle
   (Forced with a cast, a handler value dies with a defect naming the fix, and every failure
   reaches the client as a defect.)
 - When a handler changes, `router.gen.ts` stops compiling if the old output schema no longer
-  accepts the new value, or if the handler gains a failure with a literal `_tag` the old schemas do not cover.
+  accepts the new value, or if the handler gains a failure with a literal `_tag` the old schemas do not cover (a
+  `router.gen.ts` written by this version: its entries list `defects`, which older ones lack).
   Run `--check` in CI to catch the other changes to the generated modules; a failure with a
   non-literal `_tag` changes none of them and reaches clients as `RpcDefect`.
 
