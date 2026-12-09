@@ -44,6 +44,7 @@ import {
   isArrowFunction,
   isCallExpression,
   isClassDeclaration,
+  isComputedPropertyName,
   isFunctionExpression,
   isHeritageClause,
   isIdentifier,
@@ -376,6 +377,8 @@ class References {
   /** Copied declarations (local name -> source position and text; `''` while being copied). */
   private readonly copied = new Map<string, { readonly pos: number; readonly text: string }>();
   private counter = 0;
+  /** Every local name in use: copied bindings, names from `name` and `reserve`d names. */
+  private readonly taken = new Set<string>();
   private readonly ctx: Ctx;
   private readonly routerFile: SourceFile;
   private readonly side: 'server' | 'client';
@@ -390,9 +393,18 @@ class References {
     this.ext = extensionStyle(routerFile);
   }
 
-  /** A fresh name (`__i0`, `__r1`, ...). */
+  /** Keep `names` (the module's router exports) out of `name` and copied bindings. */
+  reserve(names: ReadonlyArray<string>): void {
+    for (const name of names) this.taken.add(name);
+  }
+
+  /** A fresh name (`__i0`, `__r1`, ...), never one a copied binding or `reserve` already has. */
   name(prefix: string): string {
-    return `${prefix}${this.counter++}`;
+    let name: string;
+    do name = `${prefix}${this.counter++}`;
+    while (this.taken.has(name));
+    this.taken.add(name);
+    return name;
   }
 
   /** A reference to a declared symbol (a schema class, or a named type) from the generated module. */
@@ -444,10 +456,10 @@ class References {
     ): string => {
       let name = this.bindings.get(key);
       if (name === undefined) {
-        const taken = new Set(this.bindings.values());
         name = identifier.text;
-        for (let n = 2; taken.has(name); n++) name = `${identifier.text}_${n}`;
+        for (let n = 2; this.taken.has(name); n++) name = `${identifier.text}_${n}`;
         this.bindings.set(key, name);
+        this.taken.add(name);
       }
       if (name !== identifier.text) {
         renames.push([
@@ -467,6 +479,8 @@ class References {
         return;
       }
       if (isPropertyAssignment(node)) {
+        // A computed key (`[key]: ...`) references bindings too; a plain key does not.
+        if (isComputedPropertyName(node.name)) visit(node.name.expression);
         visit(node.initializer);
         return;
       }
@@ -694,14 +708,22 @@ class References {
   }
 }
 
+interface VisitingState {
+  readonly status: 'visiting';
+  readonly type: Type;
+  name: string | undefined;
+  typeLocal: string | undefined;
+}
+
+type VisitState = VisitingState | { readonly status: 'hoisted'; readonly name: string };
+
 interface ModuleGen {
   readonly ctx: Ctx;
   readonly routerFile: SourceFile;
   readonly refs: References;
   readonly hoisted: Array<string>;
-  readonly recursion: Map<number, { name: string; used: boolean; typeRef: string }>;
-  /** Recursive types already hoisted (type id -> declaration name): each is declared once. */
-  readonly hoistedNames: Map<number, string>;
+  /** Unified type-ID visit map (`visiting` for active ancestors, `hoisted` once declared). */
+  readonly visits: Map<number, VisitState>;
 }
 
 const newModule = (ctx: Ctx, routerFile: SourceFile, side: 'server' | 'client'): ModuleGen => ({
@@ -709,8 +731,7 @@ const newModule = (ctx: Ctx, routerFile: SourceFile, side: 'server' | 'client'):
   routerFile,
   refs: new References(ctx, routerFile, side),
   hoisted: [],
-  recursion: new Map(),
-  hoistedNames: new Map(),
+  visits: new Map(),
 });
 
 /** Members of a union -> schema (`boolean` collapsed, `null` / `undefined` as `NullOr` / `UndefinedOr`). */
@@ -877,78 +898,94 @@ const typeText = (gen: ModuleGen, type: Type): string => {
   return args.length === 0 ? name : `${name}<${args.map((t) => typeText(gen, t)).join(', ')}>`;
 };
 
+const resolveRecursiveType = (gen: ModuleGen, state: VisitingState): string => {
+  if (state.typeLocal !== undefined) return state.typeLocal;
+  const named = state.type.getAliasSymbol() ?? state.type.getSymbol();
+  const canName = named !== undefined && named.name !== '__type' && named.name !== '__object';
+  if (!canName) {
+    throw new Unmappable(
+      `the recursive type ${gen.ctx.checker.typeToString(state.type)} needs a name: declare it as an exported interface or type`,
+    );
+  }
+  state.typeLocal = typeText(gen, state.type);
+  return state.typeLocal;
+};
+
+/**
+ * Runs `build` for a compound type while tracking active ancestors in `gen.visits`. Any cycle
+ * back-edge resolves the ancestor's name and imported type immediately (no placeholder strings),
+ * and hoisting runs once the outermost visit of that type finishes.
+ */
+const withRecursionGuard = (gen: ModuleGen, type: Type, build: () => string): string => {
+  const existing = gen.visits.get(type.id);
+  if (existing !== undefined) {
+    if (existing.status === 'hoisted') return existing.name;
+    existing.name ??= gen.refs.name('__r');
+    const typeLocal = resolveRecursiveType(gen, existing);
+    return `${S}.suspend((): ${S}.Codec<${typeLocal}, unknown> => ${existing.name})`;
+  }
+  const state: VisitingState = {
+    status: 'visiting',
+    type,
+    name: undefined,
+    typeLocal: undefined,
+  };
+  gen.visits.set(type.id, state);
+  try {
+    const schema = build();
+    if (state.name === undefined) {
+      gen.visits.delete(type.id);
+      return schema;
+    }
+    const typeLocal = resolveRecursiveType(gen, state);
+    gen.hoisted.push(`const ${state.name}: ${S}.Codec<${typeLocal}, unknown> = ${schema};`);
+    gen.visits.set(type.id, { status: 'hoisted', name: state.name });
+    return state.name;
+  } catch (error) {
+    gen.visits.delete(type.id);
+    throw error;
+  }
+};
+
 /** A plain object type: `Struct`, `Record`, or a hoisted recursive declaration. */
 const objectSchema = (gen: ModuleGen, type: Type): string => {
   const { checker } = gen.ctx;
-  const hoisted = gen.hoistedNames.get(type.id);
-  if (hoisted !== undefined) return hoisted;
-  const active = gen.recursion.get(type.id);
-  if (active !== undefined) {
-    active.used = true;
-    return `${S}.suspend((): ${S}.Codec<${active.typeRef}, unknown> => ${active.name})`;
-  }
-  const named = type.getAliasSymbol() ?? type.getSymbol();
-  const canName = named !== undefined && named.name !== '__type' && named.name !== '__object';
-  const entry = {
-    name: gen.refs.name('__r'),
-    used: false,
-    // Only resolved if the type turns out to be recursive (see below).
-    typeRef: '',
-  };
-  gen.recursion.set(type.id, entry);
-  try {
-    if (canName) entry.typeRef = `__T${type.id}`;
+  return withRecursionGuard(gen, type, () => {
     const properties = checker.getPropertiesOfType(type);
     const indexes = checker.getIndexInfosOfType(type);
-    let schema: string;
     if (properties.length === 0 && indexes.length === 1) {
       const [index] = indexes;
       if (index === undefined) throw new Unmappable('index signature');
-      schema = `${S}.Record(${toSchema(gen, index.keyType)}, ${toSchema(gen, index.valueType)})`;
-    } else if (indexes.length > 0) {
-      throw new Unmappable(`${checker.typeToString(type)} mixes properties and an index signature`);
-    } else {
-      const undefinedTypeId = checker.getUndefinedType().id;
-      // Outside exact mode `x?: T` accepts a present `undefined` (without `strictNullChecks` the
-      // checker shows no `undefined` member at all), so only exact mode keeps `optionalKey`.
-      const exact = gen.ctx.program.getCompilerOptions().exactOptionalPropertyTypes === true;
-      const fields = properties.map((prop) => {
-        const optional = (prop.flags & SymbolFlags.Optional) !== 0;
-        const propType = checker.getTypeOfSymbol(prop);
-        if (propType === undefined) throw new Unmappable(`property ${prop.name}`);
-        const key = /^[A-Za-z_$][\w$]*$/.test(prop.name) ? prop.name : JSON.stringify(prop.name);
-        if (!optional) return `${key}: ${toSchema(gen, propType)}`;
-        const members = membersOf(propType);
-        // Under `exactOptionalPropertyTypes`, an optional property without explicit `| undefined`
-        // carries the checker's synthetic missing-property type rather than the real `undefined`
-        // type (`checker.getUndefinedType()`). Only allow present `undefined` when real `undefined`
-        // is in the property's type.
-        const allowsUndefined = !exact || members.some((m) => m.id === undefinedTypeId);
-        const nonUndefined = members.filter((m) => (m.flags & TypeFlags.Undefined) === 0);
-        // `x?: undefined`: `Undefined` already accepts a present `undefined`.
-        if (nonUndefined.length === 0)
-          return `${key}: ${S}.${exact ? 'optionalKey' : 'optional'}(${S}.Undefined)`;
-        const value = unionSchema(gen, nonUndefined);
-        return `${key}: ${S}.${allowsUndefined ? 'optional' : 'optionalKey'}(${value})`;
-      });
-      schema = `${S}.Struct({ ${fields.join(', ')} })`;
+      return `${S}.Record(${toSchema(gen, index.keyType)}, ${toSchema(gen, index.valueType)})`;
     }
-    if (!entry.used) return schema;
-    if (!canName || named === undefined)
-      throw new Unmappable(
-        `the recursive type ${checker.typeToString(type)} needs a name: declare it as an exported interface or type`,
-      );
-    const typeLocal = typeText(gen, type);
-    const finalSchema = schema.replaceAll(
-      `${S}.Codec<__T${type.id}, unknown>`,
-      () => `${S}.Codec<${typeLocal}, unknown>`,
-    );
-    gen.hoisted.push(`const ${entry.name}: ${S}.Codec<${typeLocal}, unknown> = ${finalSchema};`);
-    gen.hoistedNames.set(type.id, entry.name);
-    return entry.name;
-  } finally {
-    gen.recursion.delete(type.id);
-  }
+    if (indexes.length > 0) {
+      throw new Unmappable(`${checker.typeToString(type)} mixes properties and an index signature`);
+    }
+    const undefinedTypeId = checker.getUndefinedType().id;
+    // Outside exact mode `x?: T` accepts a present `undefined` (without `strictNullChecks` the
+    // checker shows no `undefined` member at all), so only exact mode keeps `optionalKey`.
+    const exact = gen.ctx.program.getCompilerOptions().exactOptionalPropertyTypes === true;
+    const fields = properties.map((prop) => {
+      const optional = (prop.flags & SymbolFlags.Optional) !== 0;
+      const propType = checker.getTypeOfSymbol(prop);
+      if (propType === undefined) throw new Unmappable(`property ${prop.name}`);
+      const key = /^[A-Za-z_$][\w$]*$/.test(prop.name) ? prop.name : JSON.stringify(prop.name);
+      if (!optional) return `${key}: ${toSchema(gen, propType)}`;
+      const members = membersOf(propType);
+      // Under `exactOptionalPropertyTypes`, an optional property without explicit `| undefined`
+      // carries the checker's synthetic missing-property type rather than the real `undefined`
+      // type (`checker.getUndefinedType()`). Only allow present `undefined` when real `undefined`
+      // is in the property's type.
+      const allowsUndefined = !exact || members.some((m) => m.id === undefinedTypeId);
+      const nonUndefined = members.filter((m) => (m.flags & TypeFlags.Undefined) === 0);
+      // `x?: undefined`: `Undefined` already accepts a present `undefined`.
+      if (nonUndefined.length === 0)
+        return `${key}: ${S}.${exact ? 'optionalKey' : 'optional'}(${S}.Undefined)`;
+      const value = unionSchema(gen, nonUndefined);
+      return `${key}: ${S}.${allowsUndefined ? 'optional' : 'optionalKey'}(${value})`;
+    });
+    return `${S}.Struct({ ${fields.join(', ')} })`;
+  });
 };
 
 /** Symbol ids of the error classes declared by the middleware of a procedure. */
@@ -1241,6 +1278,9 @@ const emitModules = (
 ): Emitted | undefined => {
   const server = newModule(ctx, sf, 'server');
   const client = newModule(ctx, sf, 'client');
+  const exported = routers.map((router) => router.name);
+  server.refs.reserve(exported);
+  client.refs.reserve(exported);
   const reports: Array<ProcedureReport> = [];
   const startErrors = errors.length;
 
@@ -1390,7 +1430,16 @@ const emitModules = (
       `export const ${router.name} = __Router.withSchemas(${server.refs.source(router.name)}, ${tree});`,
     );
     const record = clientRecord(router.root.record, router.root.middlewares, 1);
-    const mws = router.root.middlewares.map((m) => `.middleware(${client.refs.copy(m)})`).join('');
+    const mws = router.root.middlewares
+      .map((m) => {
+        try {
+          return `.middleware(${client.refs.copy(m)})`;
+        } catch (error) {
+          fail(m, error);
+          return '';
+        }
+      })
+      .join('');
     clientExports.push(`export const ${router.name} = __Router.make(${record})${mws};`);
   }
   if (errors.length > startErrors) return undefined;
