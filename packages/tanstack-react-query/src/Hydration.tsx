@@ -474,9 +474,10 @@ export const dehydrate = (
     // Included by a custom `shouldDehydrateQuery` although errors are not to be dehydrated.
     if (error !== null && !dehydrateErrors) return [];
     try {
-      // Built (and cached) here, so a cursor schema without a codec omits this query only, even
-      // when it is still pending and its data would be encoded later through the promise.
-      if (type === 'infinite') pageParamCodecOf(info.rpc);
+      // Built (and cached) here when there are page params to encode, so a cursor schema without
+      // a codec omits this query only, even when its data is encoded later through the promise.
+      if (type === 'infinite' && (data !== undefined || query.promise !== undefined))
+        pageParamCodecOf(info.rpc);
       const encodedError = error === null ? undefined : encodeError(info.rpc, error);
       const marker: EncodedMarker = {
         type,
@@ -542,8 +543,9 @@ const decodeState = (
         (param) => pageParamCodecOf(info.rpc).decode(param),
       );
     try {
-      if (marker.type === 'infinite') pageParamCodecOf(info.rpc);
       const { data, error } = plain.state;
+      if (marker.type === 'infinite' && (data !== undefined || plain.promise !== undefined))
+        pageParamCodecOf(info.rpc);
       const decodedError =
         marker.error !== undefined && error !== null
           ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- decodes to a `Schema.TaggedError` instance (an `Error`) of the procedure or the infrastructure union

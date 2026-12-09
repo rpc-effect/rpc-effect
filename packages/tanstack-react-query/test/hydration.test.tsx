@@ -484,7 +484,7 @@ describe('hydrate', () => {
     browserQc.clear();
   });
 
-  test('infinite query dehydration omits a query whose cursor codec cannot be built, not the whole state', () => {
+  test('infinite query dehydration omits a query whose cursor codec cannot be built, not the whole state', async () => {
     const symbolRouter = Router.make({
       symbolCursor: query({
         payload: {
@@ -508,9 +508,21 @@ describe('hydrate', () => {
       initialPageParam: undefined,
     });
 
+    // A failure without data has no page params: its error is still dehydrated.
+    const failedKey = [['symbolCursor'], { input: { failed: true }, type: 'infinite' }] as const;
+    await serverQc.prefetchInfiniteQuery({
+      queryKey: failedKey,
+      queryFn: () => Promise.reject(new RpcDefect({ message: 'down' })),
+      initialPageParam: undefined,
+      retry: false,
+    });
+
     const state = symbolHelpers.dehydrate(serverQc, { shouldDehydrateQuery: () => true });
 
-    expect(state.queries.map((dehydrated) => dehydrated.queryKey)).toEqual([plainKey]);
+    expect(state.queries.map((dehydrated) => dehydrated.queryKey)).toEqual(
+      expect.arrayContaining([plainKey, failedKey]),
+    );
+    expect(state.queries).toHaveLength(2);
     serverQc.clear();
   });
 
