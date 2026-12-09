@@ -105,7 +105,8 @@ run it in CI. A new failure that is not a schema class and has a non-literal `_t
 `Http${number}`) changes neither: it reaches clients as `RpcDefect`, and the command prints a
 `note:` for it. A schema class joins the generated `error` schema, so `--check` sees it.
 
-The command also prints a `note:` for every failure that is not a schema class (`'create' can
+For a procedure whose errors are inferred (no `.error(...)`), the command also prints a `note:` for
+every failure that is not a schema class (`'create' can
 fail with DbError, not a Schema error: clients receive it as RpcDefect`), so a downgraded error is
 visible without reading the generator's report.
 

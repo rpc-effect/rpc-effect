@@ -172,6 +172,15 @@ describe('Router.withSchemas failure check (`defects`)', () => {
       // @ts-expect-error -- `Gone` may be chosen and does not cover `PostNotFound`
       load: { output: Post, error: choose ? PostNotFound : Gone, defects: ['DbDown'] },
     });
+    // An explicit `.error(...)` added after generation: a stale `error` override no longer covers it.
+    const explicit = Router.make({
+      load: Procedure.error(Gone).query(() => Effect.fail(new Gone())),
+    });
+    // @ts-expect-error -- the stale overlay would replace `Gone` with `PostNotFound`
+    Router.withSchemas(explicit, { load: { error: PostNotFound, defects: [] } });
+    Router.withSchemas(explicit, {
+      load: { error: Schema.Union([Gone, PostNotFound]), defects: [] },
+    });
     // A `_tag: string` failure has no literal tag to list: it is not checked.
     const loose = Router.make({
       x: Procedure.query(() => Effect.fail({ _tag: 'dynamic' })),

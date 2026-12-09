@@ -182,7 +182,8 @@ Do not use it for routers whose procedures all have `.output(...)` (nothing to i
   symbol: aliased imports (`import { Procedure as Proc }`) and namespace imports
   (`Core.Procedure`) work. Only what `@rpc-effect/core` / `effect` declare counts: a same-named
   export of your own module (`helpers.query()`) is reported, not copied to the client.
-- The command prints a `note:` for every failure type that is not a schema class (`'post.create'
+- For a procedure whose errors are inferred (no `.error(...)`), the command prints a `note:` for
+  every failure type that is not a schema class (`'post.create'
   can fail with DbError, not a Schema error: clients receive it as RpcDefect`); the API returns
   them as `ProcedureReport.defects`.
 - Errors declared by a procedure's middleware (or a nested router's `.middleware(...)`) are not
