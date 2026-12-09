@@ -507,6 +507,7 @@ describe('hydrate', () => {
       queryKey: pendingKey,
       queryFn: () => new Promise<string>(() => {}),
       initialPageParam: undefined,
+      getNextPageParam: () => undefined,
     });
 
     // A failure without data has no page params: its error is still dehydrated.
@@ -515,6 +516,7 @@ describe('hydrate', () => {
       queryKey: failedKey,
       queryFn: () => Promise.reject(new RpcDefect({ message: 'down', cause: undefined })),
       initialPageParam: undefined,
+      getNextPageParam: () => undefined,
       retry: false,
     });
 

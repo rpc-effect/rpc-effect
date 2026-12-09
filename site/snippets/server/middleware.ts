@@ -41,9 +41,7 @@ const AuthenticatedLive = Layer.effect(Authenticated)(
     return Authenticated.of((effect, { headers }) => {
       const token = headers['authorization']?.replace(/^Bearer /, '');
       if (token === undefined) return Effect.fail(new Unauthorized());
-      return Effect.flatMap(sessions.fromToken(token), (session) =>
-        Effect.provideService(effect, Session, session),
-      );
+      return Effect.provideServiceEffect(effect, Session, sessions.fromToken(token));
     });
   }),
 );

@@ -126,7 +126,11 @@ export const launchWatched = async (): Promise<{
   const app = await launchApp();
   const watch = watchWindows(app);
   await expect.poll(() => watch.count(), { message: 'both windows opened' }).toBe(2);
-  for (const page of app.windows()) await page.reload();
+  // A reload during the first navigation aborts it (`net::ERR_ABORTED`): let that load finish.
+  for (const page of app.windows()) {
+    await page.waitForLoadState('load');
+    await page.reload();
+  }
   return { app, watch };
 };
 

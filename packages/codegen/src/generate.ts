@@ -880,7 +880,7 @@ const toSchema = (gen: ModuleGen, type: Type): string => {
         return symbol?.name === 'Array' ? `${S}.mutable(${array})` : array;
       });
     }
-    if (checker.getSignaturesOfType(type, 0).length > 0)
+    if (checker.getSignaturesOfType(type, SignatureKind.Call).length > 0)
       throw new Unmappable(`a function (${checker.typeToString(type)}) cannot be sent`);
     if (symbol !== undefined && symbol.flags & SymbolFlags.Class)
       throw new Unmappable(
@@ -1146,7 +1146,7 @@ const inferProcedure = (
   const handler = proc.call.arguments[0];
   if (handler === undefined) throw new Unmappable('the terminal has no handler');
   const handlerType = checker.getTypeAtLocation(handler);
-  const signature = handlerType && checker.getSignaturesOfType(handlerType, 0)[0];
+  const signature = handlerType && checker.getSignaturesOfType(handlerType, SignatureKind.Call)[0];
   const returned = signature && checker.getReturnTypeOfSignature(signature);
   // `Effect<A, E, R>` / `Stream<A, E, R>`, or a union of them (`cond ? fail : succeed`).
   const results = returned === undefined ? [] : membersOf(returned);
