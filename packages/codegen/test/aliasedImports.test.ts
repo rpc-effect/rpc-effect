@@ -164,6 +164,21 @@ describe('aliased and namespace imports', () => {
     }
   });
 
+  it('a generated overlay left behind after the source dropped .error(...) is a compile error', () => {
+    const server = readFileSync(path.join(dir, 'router.gen.ts'), 'utf8');
+    expect(server).toContain('checked: { output: __Schema.Number, defects: [] }');
+    const source = path.join(dir, 'router.ts');
+    const original = readFileSync(source, 'utf8');
+    try {
+      writeFileSync(source, original.replace('    .error(Missing)\n', ''));
+      expect(typeCheck(dir)).toContain(
+        "the error schema of 'checked' does not cover what its handler fails with (Missing)",
+      );
+    } finally {
+      writeFileSync(source, original);
+    }
+  });
+
   it('a generated overlay left behind after the handler gained a failure is a compile error', () => {
     const source = path.join(dir, 'router.ts');
     const original = readFileSync(source, 'utf8');

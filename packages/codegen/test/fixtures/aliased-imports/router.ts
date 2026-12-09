@@ -12,6 +12,9 @@ export const AppRouter = R.make({
     id === 1 ? Fx.succeed({ id, name: 'one' }) : Fx.fail(new Missing({ id })),
   ),
   version: q({ success: Schema.String }),
+  checked: Proc.input({ id: Schema.Finite })
+    .error(Missing)
+    .query(({ id }) => (id === 0 ? Fx.fail(new Missing({ id })) : Fx.succeed(id))),
   // explicit type arguments widen the success type; the client module keeps them
   widened: q<typeof Schema.String, Schema.Union<[typeof Schema.String, typeof Schema.Finite]>>({
     payload: Schema.String,

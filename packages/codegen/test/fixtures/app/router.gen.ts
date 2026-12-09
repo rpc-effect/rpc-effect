@@ -15,7 +15,7 @@ export const AppRouter = __Router.withSchemas(__source_AppRouter, {
     byId: { output: __i0, error: __i1, defects: [] },
     create: { output: __i0, error: __i2, defects: ["DbError"] },
     onCreated: { output: __i0, defects: [] },
-    first: { output: __i0 },
+    first: { output: __i0, defects: [] },
   },
   data: {
     tree: { output: __r3, defects: [] },

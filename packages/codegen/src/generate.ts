@@ -1213,9 +1213,9 @@ interface Inferred {
   readonly error?: string | undefined;
   readonly defects: ReadonlyArray<string>;
   /**
-   * The `_tag`s of `defects` (untagged failures have none), or `undefined` when the failures are
-   * checked by a user `.error(...)`. Written as `defects: [...]`, so that `Router.withSchemas`
-   * rejects the module once the handler fails with something else.
+   * The `_tag`s of `defects` (untagged failures have none; `[]` under a user `.error(...)`).
+   * Written as `defects: [...]`, so that `Router.withSchemas` rejects the module once the handler
+   * fails with something else.
    */
   readonly defectTags?: ReadonlyArray<string> | undefined;
 }
@@ -1245,7 +1245,9 @@ const inferProcedure = (
   // Keep the void-like branches next to a valued one: they still succeed with `undefined`.
   const output =
     proc.output === undefined && valued.length > 0 ? unionSchema(gen, successes) : undefined;
-  if (proc.error !== undefined) return { output, defects: [] };
+  // An explicit `.error(...)` types the failures: no defects, but `defects: []` still opts the entry
+  // into the failure check, which catches the source dropping `.error(...)` later.
+  if (proc.error !== undefined) return { output, defects: [], defectTags: [] };
   const fromMiddleware = middlewareErrorSymbols(gen.ctx, [
     ...proc.middlewares,
     ...routerMiddlewares,
