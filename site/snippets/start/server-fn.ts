@@ -8,7 +8,7 @@ import { ServerLive } from '@/server';
 const server = createServerClient(appRouter, { handlers: ServerLive });
 
 export const getPostTitle = createServerFn({ method: 'GET' })
-  .inputValidator((id: number) => id)
+  .validator((id: number) => id)
   .handler(async ({ data: id }) => {
     const post = await server.post.byId({ id });
     // The return value goes through Start's serializer, not the procedure's schemas:

@@ -1355,10 +1355,7 @@ const merge = <A extends Router.Shape, B extends Router.Shape>(
  * @category getters
  * @since 0.1.0
  */
-const getByPath = (
-  router: Router.Any,
-  path: ReadonlyArray<string>,
-): Option.Option<ProcedureInfo> =>
+const getByPath = (router: Router.Any, path: ReadonlyArray<string>): Option.Option<ProcedureInfo> =>
   path.length === 0 || path.some((segment) => segment.length === 0 || segment.includes('.'))
     ? Option.none()
     : Option.fromUndefinedOr(router.procedures.get(path.join('.')));

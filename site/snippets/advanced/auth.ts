@@ -53,9 +53,7 @@ const AuthenticateLive = Layer.effect(Authenticate)(
     return Authenticate.of((effect, { headers }) => {
       const token = headers['authorization']?.match(/^Bearer (.+)$/)?.[1];
       if (token === undefined) return Effect.fail(new Unauthenticated());
-      return Effect.flatMap(tokens.verify(token), (user) =>
-        Effect.provideService(effect, CurrentUser, user),
-      );
+      return Effect.provideServiceEffect(effect, CurrentUser, tokens.verify(token));
     });
   }),
 );

@@ -672,9 +672,7 @@ const cacheBranch = <Rpcs extends Rpc.Any, H>(
       const childScope = yield* Scope.fork(scope);
       return yield* Effect.suspend(() => link.makeClient(group)).pipe(
         Effect.provideContext(Context.add(context, Scope.Scope, childScope)),
-        Effect.onExit((exit) =>
-          Exit.isSuccess(exit) ? Effect.void : Scope.close(childScope, exit),
-        ),
+        Effect.onError((cause) => Scope.close(childScope, Exit.failCause(cause))),
       );
     }),
   );
