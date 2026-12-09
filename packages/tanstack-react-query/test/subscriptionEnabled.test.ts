@@ -40,7 +40,13 @@ describe('subscriptionOptions(...).subscribe', () => {
     await using _ = client;
     const rpc = createRpcOptionsProxy({ client });
     const onEvent = vi.fn<(...args: Array<unknown>) => void>();
-    const stop = rpc.ticks.subscriptionOptions(skipToken).subscribe({
+    const skippedDefault = rpc.ticks.subscriptionOptions(skipToken);
+    const skippedEnabled = rpc.ticks.subscriptionOptions(skipToken, { enabled: true });
+    const skippedDisabled = rpc.ticks.subscriptionOptions(skipToken, { enabled: false });
+    expect(skippedDefault.enabled).toBe(false);
+    expect(skippedEnabled.enabled).toBe(false);
+    expect(skippedDisabled.enabled).toBe(false);
+    const stop = skippedEnabled.subscribe({
       onStarted: onEvent,
       onData: onEvent,
       onError: onEvent,
