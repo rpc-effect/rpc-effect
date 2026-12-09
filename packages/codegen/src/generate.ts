@@ -190,6 +190,8 @@ interface ProcNode {
 interface LegacyNode {
   readonly kind: 'legacy';
   readonly call: CallExpression;
+  /** The core constructor it calls (`query`, `mutation`, `subscription`), however it was imported. */
+  readonly constructorName: string;
   readonly middlewares: ReadonlyArray<Expression>;
 }
 type EntryNode = RecordNode | RouterNode | ProcNode | LegacyNode;
@@ -216,10 +218,86 @@ const unwrap = (node: Expression): Expression =>
 
 const isNamed = (node: Node, name: string): boolean => isIdentifier(node) && node.text === name;
 
+/** The packages whose exports the generator reads (`Procedure`, `Router`, `query`, `Effect`). */
+const packageNames = new Map<string, string | undefined>();
+
+/** The `name` of the nearest `package.json` above `dir` (cached per directory). */
+const packageNameOf = (dir: string): string | undefined => {
+  if (packageNames.has(dir)) return packageNames.get(dir);
+  const manifest = path.join(dir, 'package.json');
+  let name: string | undefined;
+  if (existsSync(manifest)) {
+    // An unreadable or invalid manifest names no package: the symbol is then not a known export.
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(manifest, 'utf8'));
+      const value: unknown =
+        typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'name') : undefined;
+      name = typeof value === 'string' ? value : undefined;
+    } catch {
+      name = undefined;
+    }
+  } else {
+    const parent = path.dirname(dir);
+    name = parent === dir ? undefined : packageNameOf(parent);
+  }
+  packageNames.set(dir, name);
+  return name;
+};
+
+/** The package each export the generator reads is declared in. */
+const packageOfExport = (name: string): string =>
+  name === 'Effect' ? 'effect' : '@rpc-effect/core';
+
+/**
+ * What `node` (an identifier or `ns.Name`) refers to: the name it is declared under, after
+ * import aliases and re-exports (`Proc` in `import { Procedure as Proc }` and `Core.Procedure`
+ * are `Procedure`; a re-exported namespace such as `Effect` from 'effect', renamed by a barrel or
+ * not, is named by its module's file), and the package that declares it. A property or method
+ * (`helpers.query`) is no export. A plain identifier the checker cannot resolve counts as
+ * written (`resolved: false`); a resolved one whose package has no `name` matches nothing.
+ */
+const exportOf = (
+  ctx: Ctx,
+  node: Node,
+):
+  | { readonly name: string; readonly pkg: string | undefined; readonly resolved: boolean }
+  | undefined => {
+  const at = isPropertyAccessExpression(node) ? node.name : node;
+  if (!isIdentifier(at)) return undefined;
+  const symbol = ctx.checker.getSymbolAtLocation(at);
+  if (symbol === undefined)
+    return at === node ? { name: at.text, pkg: undefined, resolved: false } : undefined;
+  const resolved = symbol.flags & SymbolFlags.Alias ? ctx.checker.getAliasedSymbol(symbol) : symbol;
+  if (resolved.flags & (SymbolFlags.Property | SymbolFlags.Method)) return undefined;
+  const target = resolved.declarations[0]?.resolve(ctx.project);
+  if (target === undefined) return undefined;
+  const pkg = packageNameOf(path.dirname(target.getSourceFile().fileName));
+  const name =
+    resolved.flags & SymbolFlags.ValueModule && isSourceFile(target)
+      ? path.basename(target.fileName).replace(/\.d\.[cm]?ts$|\.[cm]?[jt]s$/, '')
+      : resolved.name;
+  return { name, pkg, resolved: true };
+};
+
+/**
+ * Whether `node` refers to the export `name` (`Procedure`, `Router`, `query`, `Effect`) of its
+ * package (`@rpc-effect/core`, or `effect` for `Effect`), under any local name. A local export of
+ * the same name (`query` from './factories.js', `identity as query` from 'effect') does not.
+ */
+const refersTo = (ctx: Ctx, node: Node, name: string): boolean => {
+  const found = exportOf(ctx, node);
+  return (
+    found !== undefined &&
+    found.name === name &&
+    // A resolved symbol must come from its package; only an unresolved name counts as written.
+    (found.resolved ? found.pkg === packageOfExport(name) : true)
+  );
+};
+
 /** `Router.make({...})` (the call, unwrapped). */
-const asRouterMake = (node: Expression): ObjectLiteralExpression | undefined => {
+const asRouterMake = (ctx: Ctx, node: Expression): ObjectLiteralExpression | undefined => {
   const call = asMethodCall(node);
-  if (call === undefined || call.name !== 'make' || !isNamed(call.receiver, 'Router'))
+  if (call === undefined || call.name !== 'make' || !refersTo(ctx, call.receiver, 'Router'))
     return undefined;
   const [arg] = call.call.arguments;
   const value = arg === undefined ? undefined : unwrap(arg);
@@ -230,9 +308,9 @@ const asRouterMake = (node: Expression): ObjectLiteralExpression | undefined => 
  * The record expression of a `make` of `Effect.succeed({...})`, `Effect.sync(() => ({...}))` or
  * `Effect.gen(function* () { ...; return {...} })` (the generator's last top-level `return`).
  */
-const makeRecord = (make: Expression): Expression | undefined => {
+const makeRecord = (ctx: Ctx, make: Expression): Expression | undefined => {
   const call = asMethodCall(unwrap(make));
-  if (call === undefined || !isNamed(call.receiver, 'Effect')) return undefined;
+  if (call === undefined || !refersTo(ctx, call.receiver, 'Effect')) return undefined;
   const [arg] = call.call.arguments;
   if (arg === undefined) return undefined;
   if (call.name === 'succeed') return unwrap(arg);
@@ -1134,6 +1212,12 @@ interface Inferred {
   readonly output?: string | undefined;
   readonly error?: string | undefined;
   readonly defects: ReadonlyArray<string>;
+  /**
+   * The `_tag`s of `defects` (untagged failures have none; `[]` under a user `.error(...)`).
+   * Written as `defects: [...]`, so that `Router.withSchemas` rejects the module once the handler
+   * fails with something else.
+   */
+  readonly defectTags?: ReadonlyArray<string> | undefined;
 }
 
 /** Reads a terminal's handler result and maps it to schemas. */
@@ -1161,7 +1245,9 @@ const inferProcedure = (
   // Keep the void-like branches next to a valued one: they still succeed with `undefined`.
   const output =
     proc.output === undefined && valued.length > 0 ? unionSchema(gen, successes) : undefined;
-  if (proc.error !== undefined) return { output, defects: [] };
+  // An explicit `.error(...)` types the failures: no defects, but `defects: []` still opts the entry
+  // into the failure check, which catches the source dropping `.error(...)` later.
+  if (proc.error !== undefined) return { output, defects: [], defectTags: [] };
   const fromMiddleware = middlewareErrorSymbols(gen.ctx, [
     ...proc.middlewares,
     ...routerMiddlewares,
@@ -1169,13 +1255,21 @@ const inferProcedure = (
   const members = [...new Map(failures.flatMap(membersOf).map((t) => [t.id, t] as const)).values()];
   const typed: Array<string> = [];
   const defects: Array<string> = [];
+  const defectTags = new Set<string>();
   for (const member of members) {
     if (member.flags & TypeFlags.Never) continue;
     const symbol = member.getSymbol();
     if (symbol !== undefined && fromMiddleware.has(symbol.id)) continue;
     if (symbol !== undefined && isSchemaClass(gen.ctx, symbol))
       typed.push(gen.refs.symbol(symbol, false));
-    else defects.push(checker.typeToString(member));
+    else {
+      defects.push(checker.typeToString(member));
+      const tag = checker.getPropertyOfType(member, '_tag');
+      const tagType = tag === undefined ? undefined : checker.getTypeOfSymbol(tag);
+      // `_tag: 'A' | 'B'` lists both (what `Router.withSchemas` reads from the type).
+      for (const literal of tagType === undefined ? [] : membersOf(tagType))
+        if (literal.isStringLiteralType()) defectTags.add(literal.value);
+    }
   }
   const error =
     typed.length === 0
@@ -1183,7 +1277,7 @@ const inferProcedure = (
       : typed.length === 1
         ? typed[0]
         : `${S}.Union([${typed.join(', ')}])`;
-  return { output, error, defects };
+  return { output, error, defects, defectTags: [...defectTags].toSorted() };
 };
 
 // --- Reading the router structure ---------------------------------------------------------
@@ -1203,7 +1297,7 @@ const trailingSteps = (
 };
 
 /** Parses a builder chain ending at `node` (with `.middleware` / `.annotate` after the terminal). */
-const asProcedure = (node: Expression): ProcNode | undefined => {
+const asProcedure = (ctx: Ctx, node: Expression): ProcNode | undefined => {
   const { top, middlewares: after } = trailingSteps(node);
   const terminal = asMethodCall(top);
   if (terminal === undefined || !TERMINALS.has(terminal.name)) return undefined;
@@ -1213,7 +1307,7 @@ const asProcedure = (node: Expression): ProcNode | undefined => {
     steps.unshift({ name: m.name, arg: m.call.arguments[0] });
     base = m.receiver;
   }
-  if (!isNamed(base, 'Procedure')) return undefined;
+  if (!refersTo(ctx, base, 'Procedure')) return undefined;
   const last = (name: string): Expression | undefined =>
     steps.findLast((s) => s.name === name)?.arg;
   const hasInferred = steps.some((s) => s.name === 'inferred');
@@ -1234,12 +1328,20 @@ const asProcedure = (node: Expression): ProcNode | undefined => {
   };
 };
 
+/** The explicit type arguments of a call (`<A, B>`), copied for the client module; `''` for none. */
+const typeArgumentsOf = (gen: ModuleGen, call: CallExpression): string =>
+  call.typeArguments === undefined || call.typeArguments.length === 0
+    ? ''
+    : `<${call.typeArguments.map((arg) => gen.refs.copy(arg)).join(', ')}>`;
+
 /** `query({...})` / `mutation(...)` / `subscription(...)` (with trailing steps). */
-const asLegacy = (node: Expression): LegacyNode | undefined => {
+const asLegacy = (ctx: Ctx, node: Expression): LegacyNode | undefined => {
   const { top, middlewares } = trailingSteps(node);
-  return isCallExpression(top) && isIdentifier(top.expression) && LEGACY.has(top.expression.text)
-    ? { kind: 'legacy', call: top, middlewares }
-    : undefined;
+  if (!isCallExpression(top)) return undefined;
+  const constructorName = [...LEGACY].find((name) => refersTo(ctx, top.expression, name));
+  return constructorName === undefined
+    ? undefined
+    : { kind: 'legacy', call: top, constructorName, middlewares };
 };
 
 const readRecord = (
@@ -1277,7 +1379,7 @@ const asRouter = (ctx: Ctx, node: Expression, errors: Array<string>): RouterNode
     if (arg !== undefined) middlewares.unshift(arg);
     top = unwrap(m.receiver);
   }
-  const literal = asRouterMake(top);
+  const literal = asRouterMake(ctx, top);
   return literal === undefined
     ? undefined
     : { kind: 'router', record: readRecord(ctx, literal, errors), middlewares };
@@ -1327,7 +1429,7 @@ const routerOfDeclaration = (
     const make = serviceMake(decl);
     if (make === undefined || !yieldsRouter(ctx, ctx.checker.getTypeAtLocation(make)))
       return undefined;
-    const record = makeRecord(make);
+    const record = makeRecord(ctx, make);
     if (record !== undefined && isObjectLiteralExpression(record))
       return { kind: 'router', record: readRecord(ctx, record, errors), middlewares: [] };
     errors.push(
@@ -1350,9 +1452,9 @@ const declarationOf = (ctx: Ctx, identifier: Node): Node | undefined => {
 const readEntry = (ctx: Ctx, value: Expression, errors: Array<string>): EntryNode | undefined => {
   const node = unwrap(value);
   if (isObjectLiteralExpression(node)) return readRecord(ctx, node, errors);
-  const proc = asProcedure(node);
+  const proc = asProcedure(ctx, node);
   if (proc !== undefined) return proc;
-  const legacy = asLegacy(node);
+  const legacy = asLegacy(ctx, node);
   if (legacy !== undefined) return legacy;
   const router = asRouter(ctx, node, errors);
   if (router !== undefined) return router;
@@ -1437,6 +1539,9 @@ const emitModules = (
           const fields = [
             inferred.output === undefined ? undefined : `output: ${inferred.output}`,
             inferred.error === undefined ? undefined : `error: ${inferred.error}`,
+            inferred.defectTags === undefined
+              ? undefined
+              : `defects: [${inferred.defectTags.map((t) => JSON.stringify(t)).join(', ')}]`,
           ].filter((p) => p !== undefined);
           if (fields.length > 0) parts.push(`${indent(depth)}${k}: { ${fields.join(', ')} },`);
         } catch (error) {
@@ -1480,8 +1585,10 @@ const emitModules = (
   ): string => {
     switch (entry.kind) {
       case 'legacy':
+        // Called through the core import, not the callee as written: an alias may come from an
+        // application barrel whose other exports must stay out of the client module.
         return (
-          client.refs.copy(entry.call) +
+          `${client.refs.core(entry.constructorName)}${typeArgumentsOf(client, entry.call)}(${entry.call.arguments.map((arg) => client.refs.copy(arg)).join(', ')})` +
           entry.middlewares.map((m) => `.middleware(${client.refs.copy(m)})`).join('')
         );
       case 'record':
@@ -1638,6 +1745,8 @@ export const createGenerator = (options: GenerateOptions): Generator => {
   const api = new API({ cwd: path.dirname(tsconfig) });
   let first = true;
   const run = (): GenerateResult => {
+    // Package boundaries can change between runs of a long-lived generator (`--watch`).
+    packageNames.clear();
     const snapshot = api.updateSnapshot(
       first
         ? { openProjects: [tsconfig] }

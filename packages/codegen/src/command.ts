@@ -39,6 +39,14 @@ const processIO: CommandIO = {
 
 const report = (io: CommandIO, result: GenerateResult, check: boolean): boolean => {
   for (const error of result.errors) io.err(`error: ${error}`);
+  // Failures the generator could not type (not schema classes): say so instead of only in the API.
+  for (const procedure of result.procedures) {
+    const defects = procedure.defects ?? [];
+    if (defects.length > 0)
+      io.out(
+        `note: ${procedure.where}: '${procedure.path}' can fail with ${defects.join(' | ')}, not a Schema error: clients receive it as RpcDefect (declare it with Schema.TaggedError to type it)`,
+      );
+  }
   for (const file of result.files) {
     const rel = path.relative(io.cwd, file.path);
     if (check) {

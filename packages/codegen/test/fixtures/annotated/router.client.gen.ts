@@ -2,13 +2,13 @@
 // The client contract: schemas only, no handlers and no import of the router module.
 import { Log } from './meta.js';
 import type { AppRouter as __Server_AppRouter, OtherRouter as __Server_OtherRouter } from './router.gen.js';
-import { query as __query, Router as __Router, query } from '@rpc-effect/core';
+import { query as __query, Router as __Router } from '@rpc-effect/core';
 import { Schema as __Schema, Schema } from 'effect';
 
 export const AppRouter = __Router.make({
   stats: __query({ success: __Schema.Number }).middleware(Log),
   early: __query({ success: __Schema.String }),
-  status: query({ success: Schema.String }),
+  status: __query({ success: Schema.String }),
   plain: __query({ success: __Schema.String }),
 });
 export const OtherRouter = __Router.make({

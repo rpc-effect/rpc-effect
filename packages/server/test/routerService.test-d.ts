@@ -273,6 +273,34 @@ describe('Handlers.fromProcedures types', () => {
     // @ts-expect-error - a nested legacy service is rejected too
     Handlers.fromProcedures(Router.make({ legacy: LegacyRouter }));
   });
+
+  it('rejects inferred outputs that have no schema yet (serve the generated router)', () => {
+    const inferred = Router.make({
+      ping: Procedure.mutation(() => Effect.void),
+      post: {
+        latest: Procedure.query(() =>
+          Effect.succeed(new Post({ id: 1, title: 't', createdAt: new Date(0) })),
+        ),
+      },
+    });
+    expectTypeOf<
+      keyof Handlers.RequireServable<typeof inferred>
+    >().toEqualTypeOf<"procedure 'post.latest' has no output schema (its output is inferred from the handler): serve the router.gen.ts router that effect-trpc-codegen writes, or add .output(schema)">();
+    // @ts-expect-error - "post.latest" returns a Post but has no output schema
+    Handlers.fromProcedures(inferred);
+    const generated = Router.withSchemas(inferred, { post: { latest: { output: Post } } });
+    expectTypeOf<Handlers.RequireServable<typeof generated>>().toBeUnknown();
+    expectTypeOf(Handlers.fromProcedures(generated)).toEqualTypeOf<
+      Layer.Layer<Rpc.Handler<'ping'> | Rpc.Handler<'post.latest'>>
+    >();
+
+    class Inferred extends Context.Service<Inferred>()('Inferred', {
+      make: Effect.succeed({ latest: Procedure.query(() => Effect.succeed('ok')) }),
+    }) {}
+    // @ts-expect-error - a router service is checked the same way
+    Handlers.fromService(Inferred);
+    Handlers.fromService(Router.withSchemas(Inferred, { latest: { output: Schema.String } }));
+  });
 });
 
 /** Generic code over `Router.Any` keeps `Caller<R>` (the first overload). */

@@ -9,6 +9,6 @@ const __r0: __Schema.Codec<__i1<string>, unknown> = __Schema.Struct({ value: __S
 const __r2: __Schema.Codec<__i1<__i3>, unknown> = __Schema.Struct({ value: __Schema.Struct({ text: __Schema.String }), children: __Schema.mutable(__Schema.Array(__Schema.suspend((): __Schema.Codec<__i1<__i3>, unknown> => __r2))) });
 
 export const AppRouter = __Router.withSchemas(__source_AppRouter, {
-  words: { output: __r0 },
-  labels: { output: __r2 },
+  words: { output: __r0, defects: [] },
+  labels: { output: __r2, defects: [] },
 });

@@ -209,7 +209,7 @@ describe('router services whose make is Effect.gen', () => {
     expect(client).not.toContain('yield*');
     const server = readOut('router.gen.ts');
     expect(server).toContain(
-      'export const PostRouter = __Router.withSchemas(__source_PostRouter, {\n  byId: { output: __i0, error: __i1 },\n});',
+      'export const PostRouter = __Router.withSchemas(__source_PostRouter, {\n  byId: { output: __i0, error: __i1, defects: [] },\n});',
     );
   });
 
@@ -370,7 +370,7 @@ describe('annotated procedures', () => {
     expect(client).not.toContain('Roles');
     expect(client).toContain('  stats: __query({ success: __Schema.Number }).middleware(Log),');
     expect(client).toContain('  early: __query({ success: __Schema.String }),');
-    expect(client).toContain('  status: query({ success: Schema.String }),');
+    expect(client).toContain('  status: __query({ success: Schema.String }),');
   });
 
   it('type-checks, including the client contract check', () => {

@@ -5,6 +5,32 @@
 service whose procedures carry their own handlers. Both styles produce the same wire format, work
 with every adapter and can be mixed.
 
+## Which style to pick
+
+What the client imports decides it. A client needs the schemas at runtime (to decode a `Post`), so
+it imports a router value; whatever that module imports ships with it.
+
+| Your app                                                          | Write                                                                                                            | Client imports                                        | Codegen  |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | -------- |
+| Browser, mobile or renderer client; handlers use server-only code | [`Router.make` + `query({...})`](./routers), served with `Handlers.make` (effectful setup in its build `Effect`) | the router module (schemas only)                      | no       |
+| Server and client in one process (scripts, tests, the caller)     | a router service with `.output` / `.error`                                                                       | the class                                             | no       |
+| Separate client, schemas and handlers written side by side        | a router service with `.output` / `.error`, plus a schema-only contract                                          | the contract (`router.client.gen.ts` or hand-written) | optional |
+| Separate client, no `.output` / `.error` at all                   | a router service in inference mode                                                                               | `router.client.gen.ts`                                | yes      |
+
+- The schema-only router is the default for apps with a browser client: no generator, no handler
+  code in the bundle, and `Handlers.make(router, Effect.gen(...))` reads config and services once
+  when the layer is built.
+- Giving a browser the service class ships its handlers and every module they import, so that whole
+  import graph must be safe to publish. A credential written in a handler, or in a module a handler
+  imports, ships with it; only values that come from server-only layers (never imported by the
+  router module) stay on the server. Server-only imports such as a database driver must not be in
+  that graph either. The synchronous APIs (`createClient(AppRouter, …)` and the rest) cannot run a `make`
+  that reads services or is asynchronous. A client that has those services can build the router with
+  `Router.buildService` first, but it then ships the handlers and their imports as well.
+- A hand-written contract can drift from the service. Share the schema values (`Post`,
+  `PostNotFound`, middleware tags) from one module, and add the
+  [compile-time check](#make-that-reads-services) the generated contract has.
+
 ## The service form
 
 <<< @/snippets/concepts/router-service.ts#service [router.ts]
@@ -184,8 +210,16 @@ one to decode it. [`@rpc-effect/codegen`](../advanced/codegen) reads each handle
 - The client module has no handlers and does not import the router module, so handler code and
   server-only imports stay out of client bundles. A compile-time check in it fails when it no
   longer matches the server router.
-- A router used without the generated schemas dies with a defect that names the fix when a
-  handler returns a value, and every failure reaches the client as a defect.
+- Serving the router module instead of `router.gen.ts` is a compile error at
+  `Handlers.fromService` / `Handlers.fromProcedures`: `procedure 'byId' has no output schema …`.
+  (Forced with a cast, a handler value dies with a defect naming the fix, and every failure
+  reaches the client as a defect.)
+- When a handler changes, `router.gen.ts` stops compiling if the old output schema no longer
+  accepts the new value, or if the handler gains a failure with a literal `_tag` the old schemas do not cover and its `defects` list does not name (a
+  `router.gen.ts` written by this version: its entries list `defects`, which older ones lack).
+  Run `--check` in CI to catch the other changes to the generated modules; a new failure that
+  is not a schema class and has a non-literal `_tag` changes none of them and reaches clients as
+  `RpcDefect`. A schema class is added to the generated `error` schema instead.
 
 Run it with `effect-trpc-codegen src/router.ts` (`--watch` in dev, `--check` in CI) or the Vite
 plugin: see [Schemas from handler types](../advanced/codegen).

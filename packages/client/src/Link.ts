@@ -212,10 +212,59 @@ const httpClientLayer = (
   options: HttpLinkOptions,
 ): Layer.Layer<HttpClient.HttpClient> => {
   const { headers, fetch } = options;
-  const fetchLayer =
-    fetch === undefined
-      ? FetchHttpClient.layer
-      : FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(fetch)));
+  // Every request also listens to a signal aborted when the client's layer is released, so
+  // `client.dispose()` ends the requests still open. A batched POST runs outside its callers, and
+  // its own abort depends on the protocol's per-client fiber having started, which a client that
+  // never needed a response may not have done by the time it is disposed.
+  const abortOnRelease = Layer.effect(FetchHttpClient.Fetch)(
+    Effect.map(
+      // Each request's controller, held weakly. The listener on the request's own signal keeps a
+      // controller alive exactly as long as Effect keeps that request, so the set never retains a
+      // finished request; dead entries are pruned as requests come in. (No `AbortSignal.any`:
+      // older browsers lack it. Without `WeakRef` requests are not tracked: they still end through
+      // Effect's own interruption, as before.)
+      Effect.acquireRelease(
+        Effect.sync(() => ({
+          released: false,
+          open: new Set<WeakRef<AbortController>>(),
+          prune: 64,
+        })),
+        (state) =>
+          Effect.sync(() => {
+            state.released = true;
+            for (const ref of state.open) ref.deref()?.abort();
+            state.open.clear();
+          }),
+      ),
+      (state): typeof globalThis.fetch =>
+        (input, init) => {
+          const controller = new AbortController();
+          const signal = init?.signal ?? undefined;
+          if (state.released || signal?.aborted === true) controller.abort(signal?.reason);
+          else {
+            const ref = typeof WeakRef === 'function' ? new WeakRef(controller) : undefined;
+            if (ref !== undefined) {
+              state.open.add(ref);
+              if (state.open.size >= state.prune) {
+                for (const entry of state.open)
+                  if (entry.deref() === undefined) state.open.delete(entry);
+                state.prune = Math.max(64, state.open.size * 2);
+              }
+            }
+            signal?.addEventListener(
+              'abort',
+              () => {
+                if (ref !== undefined) state.open.delete(ref);
+                controller.abort(signal.reason);
+              },
+              { once: true },
+            );
+          }
+          return (fetch ?? globalThis.fetch)(input, { ...init, signal: controller.signal });
+        },
+    ),
+  );
+  const fetchLayer = FetchHttpClient.layer.pipe(Layer.provide(abortOnRelease));
   return Layer.effect(HttpClient.HttpClient)(
     Effect.gen(function* () {
       const ok = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);

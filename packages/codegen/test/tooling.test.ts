@@ -31,6 +31,12 @@ describe('runCommand', () => {
     const first = io(dir);
     expect(runCommand(['-p', 'tsconfig.json', 'router.ts'], first)).toBe(0);
     expect(first.lines).toContain('out: wrote router.gen.ts');
+    // Failures downgraded to defects are reported, not only returned by the generator API.
+    expect(first.lines).toContainEqual(
+      expect.stringMatching(
+        /^out: note: router\.ts:\d+: 'post\.create' can fail with DbError, not a Schema error: clients receive it as RpcDefect/,
+      ),
+    );
     expect(runCommand(['--check', '-p', 'tsconfig.json', 'router.ts'], io(dir))).toBe(0);
     writeFileSync(path.join(dir, 'router.client.gen.ts'), '// stale\n');
     const stale = io(dir);
@@ -70,7 +76,7 @@ describe('createGenerator (watch mode)', () => {
       expect(second.errors).toEqual([]);
       expect(second.files.find((f) => f.path.endsWith('router.gen.ts'))?.changed).toBe(true);
       expect(readFileSync(path.join(dir, 'router.gen.ts'), 'utf8')).toContain(
-        'health: { output: __Schema.Number }',
+        'health: { output: __Schema.Number, defects: [] }',
       );
     } finally {
       generator.close();
@@ -161,7 +167,7 @@ describe('codegenUnpluginFactory (the hooks behind every bundler entry)', () => 
       );
       call(plugin.watchChange, buildContext(), router, { event: 'update' });
       expect(readFileSync(path.join(dir, 'router.gen.ts'), 'utf8')).toContain(
-        'health: { output: __Schema.Boolean }',
+        'health: { output: __Schema.Boolean, defects: [] }',
       );
       // A broken edit: a warning, the dev server keeps running.
       writeFileSync(
@@ -193,7 +199,7 @@ describe('codegenUnpluginFactory (the hooks behind every bundler entry)', () => 
     call(plugin.buildEnd, ctx); // watching: the checker stays warm for the rebuild
     call(plugin.buildStart, ctx);
     expect(readFileSync(path.join(dir, 'router.gen.ts'), 'utf8')).toContain(
-      'health: { output: __Schema.BigInt }',
+      'health: { output: __Schema.BigInt, defects: [] }',
     );
   });
 

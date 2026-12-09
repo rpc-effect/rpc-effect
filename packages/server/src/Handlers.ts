@@ -35,7 +35,22 @@ type ResultServices<Result> =
         ? R
         : never;
 
+type IsAny<T> = 0 extends 1 & T ? true : false;
+
 type HandlerServices<Current extends Rpc.Any, Handler> =
+  IsAny<HandlerResultServices<Handler>> extends true
+    ? Handlers.ServicesLostToAny<TagOf<Current>>
+    : KnownHandlerServices<Current, Handler>;
+
+type TagOf<R> = R extends { readonly _tag: infer Tag extends string } ? Tag : never;
+
+type HandlerResultServices<Handler> = Handler extends (
+  ...args: ReadonlyArray<never>
+) => infer Result
+  ? ResultServices<Result>
+  : never;
+
+type KnownHandlerServices<Current extends Rpc.Any, Handler> =
   Current extends Rpc.Rpc<
     infer Tag,
     infer _Payload,
@@ -179,6 +194,72 @@ export declare namespace Handlers {
   export type RequireHandlers<R extends Router.Any> = [WithoutHandler<R>] extends [never]
     ? unknown
     : ProceduresWithoutHandler<WithoutHandler<R>>;
+
+  /**
+   * The compile error of `Handlers.fromService` / `Handlers.fromProcedures` for procedures whose
+   * output is inferred from the handler but has no runtime schema yet (`Router.UnresolvedOutputs`):
+   * one property per path, whose name is the message. Serving such a procedure would turn every
+   * value its handler returns into a defect.
+   *
+   * @since 0.2.0
+   */
+  export type ProceduresWithoutOutputSchema<Paths extends string> = {
+    readonly [
+      P in Paths as `procedure '${P}' has no output schema (its output is inferred from the handler): serve the router.gen.ts router that effect-trpc-codegen writes, or add .output(schema)`
+    ]: P;
+  };
+
+  /**
+   * `unknown` when every procedure of router `R` has a handler and a runtime output schema,
+   * otherwise {@link ProceduresWithoutHandler} / {@link ProceduresWithoutOutputSchema} naming the
+   * paths that do not.
+   *
+   * @since 0.2.0
+   */
+  export type RequireServable<R extends Router.Any> = RequireHandlers<R> & RequireOutputSchemas<R>;
+
+  /**
+   * `unknown` when every procedure of router `R` has a runtime output schema, otherwise
+   * {@link ProceduresWithoutOutputSchema} naming the paths whose output is only inferred. Every
+   * `Handlers` constructor requires it of its router.
+   *
+   * @since 0.2.0
+   */
+  export type RequireOutputSchemas<R extends Router.Any> = [Router.UnresolvedOutputs<R>] extends [
+    never,
+  ]
+    ? unknown
+    : ProceduresWithoutOutputSchema<Router.UnresolvedOutputs<R>>;
+
+  /**
+   * The services required by a tag-keyed handler record `H` for the rpcs `Rpcs` (what
+   * `Handlers.flat` leaves as layer requirements): `RpcGroup.HandlersServices`, except that a
+   * handler whose services were inferred as `any` contributes {@link ServicesLostToAny}. It reads
+   * `H` at each of the router's tags, so a record typed with an index signature
+   * (`{ byId: F; [tag: string]: F }`) still contributes each tag's handler services.
+   *
+   * @since 0.2.0
+   */
+  export type FlatServices<Rpcs extends Rpc.Any, H> = Rpcs['_tag'] extends infer K
+    ? K extends Rpcs['_tag'] & keyof H
+      ? IsAny<HandlerResultServices<H[K]>> extends true
+        ? ServicesLostToAny<K>
+        : RpcGroup.HandlerServices<Rpcs, K, H[K]>
+      : never
+    : never;
+
+  /**
+   * The services a handler result reports when its type lost them to `any`: a requirement
+   * whose name is the message, so the server layer cannot be provided and the compile error
+   * names the path. A data-first `Effect.catchTag(effect, tag, f)` written inline as a handler
+   * body is the usual cause: its unused `orElse` type parameter is inferred from the contextual
+   * return type, which is `any`.
+   *
+   * @since 0.2.0
+   */
+  export interface ServicesLostToAny<Path extends string> {
+    readonly '~@rpc-effect/server/ServicesLostToAny': `the services of handler '${Path}' are typed any (often an inline data-first Effect.catchTag/catchTags): pipe it (effect.pipe(Effect.catchTag(...))) or annotate the handler's return type`;
+  }
 }
 
 type AnyHandler = (...args: ReadonlyArray<never>) => unknown;
@@ -287,6 +368,12 @@ const makeFromInput = (
  *   ("Type instantiation is excessively deep"). Name the layer with `Handlers.Provides<R>` /
  *   `Handlers.Services<R, H>` (or `Handlers.Requirements<R>`), or instantiate it:
  *   `ReturnType<typeof Handlers.make<typeof appRouter, Handlers.From<typeof appRouter>>>`.
+ * - A handler returning a data-first `Effect.catchTag(effect, tag, f)` inline loses its services
+ *   to `any` (Effect infers the unused `orElse` services from the contextual return type). The
+ *   layer then requires {@link Handlers.ServicesLostToAny} naming the handler, so serving it is a
+ *   compile error instead of a silent `any`: write `effect.pipe(Effect.catchTag(tag, f))`.
+ * - A router with an inferred output and no schema (a `Procedure` router before codegen) is a
+ *   compile error ({@link Handlers.RequireOutputSchemas}): implement the generated router.
  *
  * **Example** (Implementing a router)
  *
@@ -318,11 +405,11 @@ const makeFromInput = (
  */
 const make: {
   <R extends Router.Any, H extends Handlers.From<R>, EX = never, RX = never>(
-    router: R,
+    router: R & Handlers.RequireOutputSchemas<R>,
     build: H | Effect.Effect<H, EX, RX>,
   ): Layer.Layer<Handlers.Provides<R>, EX, Exclude<RX, Scope.Scope> | Handlers.Services<R, H>>;
   <X extends Router.Input, H extends Handlers.From<Router.Of<X>>, EX = never, RX = never>(
-    router: X,
+    router: X & Handlers.RequireOutputSchemas<Router.Of<X>>,
     build: H | Effect.Effect<H, EX, RX>,
   ): Layer.Layer<
     Handlers.Provides<Router.Of<X>>,
@@ -340,12 +427,12 @@ const flatFor = <R extends Router.Any, H extends Handlers.Flat<R>, EX = never, R
 ): Layer.Layer<
   Handlers.Provides<R>,
   EX,
-  Exclude<RX, Scope.Scope> | RpcGroup.HandlersServices<Router.Rpcs<R>, H>
+  Exclude<RX, Scope.Scope> | Handlers.FlatServices<Router.Rpcs<R>, H>
 > =>
   toLayer<
     Handlers.Provides<R>,
     EX,
-    Exclude<RX, Scope.Scope> | RpcGroup.HandlersServices<Router.Rpcs<R>, H>
+    Exclude<RX, Scope.Scope> | Handlers.FlatServices<Router.Rpcs<R>, H>
   >(router, build);
 
 /** `flat` for a router or a router service: normalises the input with `Router.from`. */
@@ -370,6 +457,14 @@ const flatFromInput = (
  *
  * - `router` is a `Router.make` router or a router service class (`Router.Input`); a service is
  *   normalised with `Router.from` (its `make` runs once per process) and typed as `Router.Of<X>`.
+ * - The layer's requirements are {@link Handlers.FlatServices}: the handlers' services minus
+ *   `Scope` and middleware-provided services.
+ *
+ * **Gotchas**
+ *
+ * - As with `Handlers.make`, a handler whose services were inferred as `any` (an inline
+ *   data-first `Effect.catchTag`) makes the layer require {@link Handlers.ServicesLostToAny},
+ *   and a router with an inferred output and no schema is a compile error.
  *
  * **Example** (Tag-keyed handlers)
  *
@@ -389,20 +484,20 @@ const flatFromInput = (
  */
 const flat: {
   <R extends Router.Any, H extends Handlers.Flat<R>, EX = never, RX = never>(
-    router: R,
+    router: R & Handlers.RequireOutputSchemas<R>,
     build: H | Effect.Effect<H, EX, RX>,
   ): Layer.Layer<
     Handlers.Provides<R>,
     EX,
-    Exclude<RX, Scope.Scope> | RpcGroup.HandlersServices<Router.Rpcs<R>, H>
+    Exclude<RX, Scope.Scope> | Handlers.FlatServices<Router.Rpcs<R>, H>
   >;
   <X extends Router.Input, H extends Handlers.Flat<Router.Of<X>>, EX = never, RX = never>(
-    router: X,
+    router: X & Handlers.RequireOutputSchemas<Router.Of<X>>,
     build: H | Effect.Effect<H, EX, RX>,
   ): Layer.Layer<
     Handlers.Provides<Router.Of<X>>,
     EX,
-    Exclude<RX, Scope.Scope> | RpcGroup.HandlersServices<Router.Rpcs<Router.Of<X>>, H>
+    Exclude<RX, Scope.Scope> | Handlers.FlatServices<Router.Rpcs<Router.Of<X>>, H>
   >;
 } =
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- both overloads normalise the input with `Router.from` and continue with that router, which is what the implementation does; checking the overloads against it structurally instantiates `Router.Of<Router.Input>`, which is too deep
@@ -461,6 +556,9 @@ const proceduresHandlers = (router: Router.Any, owner: string): FlatHandlers => 
  *   is a compile error naming its path ({@link Handlers.ProceduresWithoutHandler}) and, if
  *   forced with a cast, throws. Implement such routers with `Handlers.make` (a builder
  *   procedure's `handler` can be reused there).
+ * - A builder procedure without `.output(...)` whose handler returns a value has no runtime
+ *   output schema: a compile error naming its path ({@link Handlers.ProceduresWithoutOutputSchema}).
+ *   Serve the `router.gen.ts` router `@rpc-effect/codegen` writes, or add `.output(schema)`.
  * - Middleware implementations are separate layers: `Layer.mergeAll(HandlersLive, AuthLive)`.
  *
  * **Example** (A plain router of builder procedures)
@@ -488,7 +586,7 @@ const proceduresHandlers = (router: Router.Any, owner: string): FlatHandlers => 
  * @since 0.1.0
  */
 const fromProcedures = <R extends Router.Any>(
-  router: R & Handlers.RequireHandlers<R>,
+  router: R & Handlers.RequireServable<R>,
 ): Layer.Layer<Handlers.Provides<R>, never, Handlers.ProcedureServices<R>> =>
   toLayer<Handlers.Provides<R>, never, Handlers.ProcedureServices<R>>(
     router,
@@ -530,6 +628,8 @@ const fromProcedures = <R extends Router.Any>(
  * - A procedure defined with `query` / `mutation` / `subscription({...})` inside the service
  *   is a compile error naming its path; if forced with a cast, building the layer dies with an
  *   error naming the paths. Use `Handlers.make` for routers mixing both styles.
+ * - So is a builder procedure without `.output(...)` whose handler returns a value (no runtime
+ *   output schema): serve the `router.gen.ts` service `@rpc-effect/codegen` writes.
  *
  * **Example** (Serving a router service whose make reads services)
  *
@@ -579,7 +679,7 @@ const fromProcedures = <R extends Router.Any>(
  * @since 0.1.0
  */
 const fromService = <S extends RouterService.Any>(
-  service: S & Handlers.RequireHandlers<Router.Of<S>>,
+  service: S & Handlers.RequireServable<Router.Of<S>>,
 ): Layer.Layer<
   Handlers.Provides<Router.Of<S>> | Context.Service.Identifier<S>,
   RouterService.MakeError<S>,

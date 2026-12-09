@@ -3,7 +3,7 @@
 import { Post as __i0, PostNotFound as __i1, Forbidden as __i2, Auth, Log, PostNotFound } from './models.js';
 import type { Tree as __i4, Thread as __i6 } from './models.js';
 import type { AppRouter as __Server_AppRouter, StatusRouter as __Server_StatusRouter } from './router.gen.js';
-import { mutation as __mutation, query as __query, Router as __Router, subscription as __subscription, query } from '@rpc-effect/core';
+import { mutation as __mutation, query as __query, Router as __Router, subscription as __subscription } from '@rpc-effect/core';
 import { Schema as __Schema, Schema } from 'effect';
 
 const PostById = Schema.Struct({ id: Schema.Finite });
@@ -35,7 +35,7 @@ export const AppRouter = __Router.make({
   }).middleware(Log),
 });
 export const StatusRouter = __Router.make({
-  status: query({ success: Schema.Literal('up') }),
+  status: __query({ success: Schema.Literal('up') }),
 });
 
 type __Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;

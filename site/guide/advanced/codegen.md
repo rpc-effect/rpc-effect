@@ -87,6 +87,29 @@ For `router.ts`, two modules next to it:
 
 Commit both (and run `--check` in CI), or ignore `*.gen.ts` and generate them before building.
 
+### When a handler changes
+
+The generated modules are a snapshot of the handler types. Three checks catch a stale snapshot:
+
+- `router.gen.ts` stops compiling when a handler no longer returns what its generated `output`
+  schema accepts (`the output schema of 'byId' does not accept what its handler returns`), or
+  starts failing with an error whose literal `_tag` its `error` schema does not type and its `defects` list
+  does not name (`the error schema of 'create' does not cover what its handler fails with
+  (Forbidden)`). `defects` is the list of `_tag`s the generator left as `RpcDefect` on purpose.
+- `router.client.gen.ts` stops compiling when it no longer matches the server router.
+- `effect-trpc-codegen --check` exits 1 when either module differs from a fresh run.
+
+The type checks cover what changes the wire contract. `--check` also catches changes that only
+show in the generated files (an error the handler no longer throws, output from a newer generator):
+run it in CI. A new failure that is not a schema class and has a non-literal `_tag` (`string`,
+`Http${number}`) changes neither: it reaches clients as `RpcDefect`, and when the procedure's
+errors are inferred (no `.error(...)`) the command prints a `note:` for it. A schema class joins the generated `error` schema, so `--check` sees it.
+
+For a procedure whose errors are inferred (no `.error(...)`), the command also prints a `note:` for
+every failure that is not a schema class (`'create' can
+fail with DbError, not a Schema error: clients receive it as RpcDefect`), so a downgraded error is
+visible without reading the generator's report.
+
 ## What maps to what
 
 | Handler type                                  | Schema                                                               |
@@ -127,7 +150,13 @@ Errors that a procedure's middleware declares are not repeated.
   `router.client.gen.ts` as its contract (a router service that reads services cannot be passed to
   `createClient`, `toWebHandler` and the like). A schema that uses a value declared in `make` is
   reported (`<name> is declared in make`): declare the schema at module level.
-- Serving `router.ts` instead of `router.gen.ts` fails loudly: an inferred procedure that returns a
-  value dies with a defect naming the fix.
+- Serving `router.ts` instead of `router.gen.ts` is a compile error: `Handlers.fromService` and
+  `Handlers.fromProcedures` report `procedure 'byId' has no output schema …` for every inferred
+  procedure that returns a value. Forced with a cast, such a procedure dies with a defect naming
+  the fix.
+- `Procedure`, `Router`, `query` and `Effect` are recognised by what they refer to, so
+  `import { Procedure as Proc }` and `import * as Core from '@rpc-effect/core'` both work. A
+  local copy (`const P = Procedure`) does not, and a same-named factory of your own module
+  (`helpers.query()`) is reported instead of being copied into the client module.
 
 :::

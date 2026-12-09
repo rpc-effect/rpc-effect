@@ -10,25 +10,26 @@ const __r3: __Schema.Codec<__i4, unknown> = __Schema.Struct({ value: __Schema.Nu
 const __r5: __Schema.Codec<__i6, unknown> = __Schema.Struct({ text: __Schema.String, replies: __Schema.Array(__Schema.suspend((): __Schema.Codec<__i6, unknown> => __r5)) });
 
 export const AppRouter = __Router.withSchemas(__source_AppRouter, {
-  health: { output: __Schema.Literal("ok") },
+  health: { output: __Schema.Literal("ok"), defects: [] },
   post: {
-    byId: { output: __i0, error: __i1 },
-    create: { output: __i0, error: __i2 },
-    onCreated: { output: __i0 },
-    first: { output: __i0 },
+    byId: { output: __i0, error: __i1, defects: [] },
+    create: { output: __i0, error: __i2, defects: ["DbError"] },
+    onCreated: { output: __i0, defects: [] },
+    first: { output: __i0, defects: [] },
   },
   data: {
-    tree: { output: __r3 },
-    forest: { output: __Schema.mutable(__Schema.Array(__r3)) },
-    thread: { output: __r5 },
-    archive: { output: __Schema.Struct({ archivedAt: __Schema.optionalKey(__Schema.NullOr(__Schema.Date)), note: __Schema.Literal("it's \"quoted\"") }) },
-    stats: { output: __Schema.Struct({ total: __Schema.BigInt, tags: __Schema.ReadonlySet(__Schema.String), byAuthor: __Schema.ReadonlyMap(__Schema.String, __Schema.Number), counts: __Schema.Record(__Schema.String, __Schema.Number), latest: __Schema.UndefinedOr(__Schema.Date), titles: __Schema.mutable(__Schema.Array(__Schema.String)) }) },
+    tree: { output: __r3, defects: [] },
+    forest: { output: __Schema.mutable(__Schema.Array(__r3)), defects: [] },
+    thread: { output: __r5, defects: [] },
+    archive: { output: __Schema.Struct({ archivedAt: __Schema.optionalKey(__Schema.NullOr(__Schema.Date)), note: __Schema.Literal("it's \"quoted\"") }), defects: [] },
+    stats: { output: __Schema.Struct({ total: __Schema.BigInt, tags: __Schema.ReadonlySet(__Schema.String), byAuthor: __Schema.ReadonlyMap(__Schema.String, __Schema.Number), counts: __Schema.Record(__Schema.String, __Schema.Number), latest: __Schema.UndefinedOr(__Schema.Date), titles: __Schema.mutable(__Schema.Array(__Schema.String)) }), defects: [] },
+    ping: { defects: [] },
   },
   admin: {
-    count: { output: __Schema.Number },
+    count: { output: __Schema.Number, defects: [] },
   },
   logged: {
-    ping: { output: __Schema.String },
+    ping: { output: __Schema.String, defects: [] },
   },
 });
 export const StatusRouter = __Router.withSchemas(__source_StatusRouter, {});
