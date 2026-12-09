@@ -125,8 +125,8 @@ export function PostTitle({ id }: { id: number }) {
   distinct, JSON-safe keys. A partial filter input is encoded field by field the same way. The
   procedure call still gets the input as given.
 - Mutation keys are `[path]`. With a key prefix, every key starts with `[prefix]`.
-- Infinite keys drop `cursor` (and `direction`) from the input; `infiniteQueryOptions` exists only
-  for inputs with a `cursor` key.
+- Infinite keys drop `cursor` from the input (other user fields, including `direction`, stay in
+  the cache key); `infiniteQueryOptions` exists only for inputs with a `cursor` key.
 - `keyPrefix` is required exactly when the context / proxy has `{ keyPrefix: true }` feature
   flags.
 - Queries forward TanStack's `AbortSignal`: cancelling a query interrupts the server handler.

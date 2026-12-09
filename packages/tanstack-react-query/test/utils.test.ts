@@ -49,7 +49,7 @@ describe('getQueryKey', () => {
         input: { cursor: 1, direction: 'forward', q: 'x' },
         type: 'infinite',
       }),
-    ).toEqual([['a', 'b'], { input: { q: 'x' }, type: 'infinite' }]);
+    ).toEqual([['a', 'b'], { input: { direction: 'forward', q: 'x' }, type: 'infinite' }]);
   });
 
   it('creates an infinite query key with prefix', () => {
