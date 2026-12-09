@@ -38,7 +38,9 @@ describe('aliased and namespace imports', () => {
     // every literal of a `_tag` union is listed, so the fresh module type-checks
     expect(server).toContain('risky: { defects: ["Busy", "Down"] }');
     const client = readFileSync(path.join(dir, 'router.client.gen.ts'), 'utf8');
-    expect(client).toContain('version:');
+    // `q({...})` (`query as q`) is emitted through the core import, not the callee as written.
+    expect(client).toContain('version: __query({ success: Schema.String })');
+    expect(client).not.toContain('query as q');
   });
 
   it('a factory named like an export is not read as that export', () => {

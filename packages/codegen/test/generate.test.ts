@@ -370,7 +370,7 @@ describe('annotated procedures', () => {
     expect(client).not.toContain('Roles');
     expect(client).toContain('  stats: __query({ success: __Schema.Number }).middleware(Log),');
     expect(client).toContain('  early: __query({ success: __Schema.String }),');
-    expect(client).toContain('  status: query({ success: Schema.String }),');
+    expect(client).toContain('  status: __query({ success: Schema.String }),');
   });
 
   it('type-checks, including the client contract check', () => {

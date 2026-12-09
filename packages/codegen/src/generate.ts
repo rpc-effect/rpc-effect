@@ -190,6 +190,8 @@ interface ProcNode {
 interface LegacyNode {
   readonly kind: 'legacy';
   readonly call: CallExpression;
+  /** The core constructor it calls (`query`, `mutation`, `subscription`), however it was imported. */
+  readonly constructorName: string;
   readonly middlewares: ReadonlyArray<Expression>;
 }
 type EntryNode = RecordNode | RouterNode | ProcNode | LegacyNode;
@@ -1328,9 +1330,10 @@ const asProcedure = (ctx: Ctx, node: Expression): ProcNode | undefined => {
 const asLegacy = (ctx: Ctx, node: Expression): LegacyNode | undefined => {
   const { top, middlewares } = trailingSteps(node);
   if (!isCallExpression(top)) return undefined;
-  return [...LEGACY].some((name) => refersTo(ctx, top.expression, name))
-    ? { kind: 'legacy', call: top, middlewares }
-    : undefined;
+  const constructorName = [...LEGACY].find((name) => refersTo(ctx, top.expression, name));
+  return constructorName === undefined
+    ? undefined
+    : { kind: 'legacy', call: top, constructorName, middlewares };
 };
 
 const readRecord = (
@@ -1574,8 +1577,10 @@ const emitModules = (
   ): string => {
     switch (entry.kind) {
       case 'legacy':
+        // Called through the core import, not the callee as written: an alias may come from an
+        // application barrel whose other exports must stay out of the client module.
         return (
-          client.refs.copy(entry.call) +
+          `${client.refs.core(entry.constructorName)}(${entry.call.arguments.map((arg) => client.refs.copy(arg)).join(', ')})` +
           entry.middlewares.map((m) => `.middleware(${client.refs.copy(m)})`).join('')
         );
       case 'record':
@@ -1732,6 +1737,8 @@ export const createGenerator = (options: GenerateOptions): Generator => {
   const api = new API({ cwd: path.dirname(tsconfig) });
   let first = true;
   const run = (): GenerateResult => {
+    // Package boundaries can change between runs of a long-lived generator (`--watch`).
+    packageNames.clear();
     const snapshot = api.updateSnapshot(
       first
         ? { openProjects: [tsconfig] }

@@ -218,19 +218,35 @@ const httpClientLayer = (
   // never needed a response may not have done by the time it is disposed.
   const abortOnRelease = Layer.effect(FetchHttpClient.Fetch)(
     Effect.map(
+      // The open requests' controllers. A request leaves the set when its own signal aborts (Effect
+      // aborts it once the response is done). No `AbortSignal.any`: older browsers lack it.
       Effect.acquireRelease(
-        Effect.sync(() => new AbortController()),
-        (released) => Effect.sync(() => released.abort()),
-      ),
-      (released): typeof globalThis.fetch =>
-        (input, init) =>
-          (fetch ?? globalThis.fetch)(input, {
-            ...init,
-            signal:
-              init?.signal === undefined || init.signal === null
-                ? released.signal
-                : AbortSignal.any([init.signal, released.signal]),
+        Effect.sync(() => ({ released: false, open: new Set<AbortController>() })),
+        (state) =>
+          Effect.sync(() => {
+            state.released = true;
+            for (const controller of state.open) controller.abort();
+            state.open.clear();
           }),
+      ),
+      (state): typeof globalThis.fetch =>
+        (input, init) => {
+          const controller = new AbortController();
+          const signal = init?.signal ?? undefined;
+          if (state.released || signal?.aborted === true) controller.abort(signal?.reason);
+          else {
+            state.open.add(controller);
+            signal?.addEventListener(
+              'abort',
+              () => {
+                state.open.delete(controller);
+                controller.abort(signal.reason);
+              },
+              { once: true },
+            );
+          }
+          return (fetch ?? globalThis.fetch)(input, { ...init, signal: controller.signal });
+        },
     ),
   );
   const fetchLayer = FetchHttpClient.layer.pipe(Layer.provide(abortOnRelease));
