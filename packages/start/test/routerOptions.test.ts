@@ -140,4 +140,47 @@ describe('hydration.routerOptions with non-rpc queries in the cache', () => {
     expect(dateData?.pageParams[0]).toBeInstanceOf(Date);
     expect(dateData?.pageParams).toEqual([startCursor]);
   });
+
+  test('preserves relative order, mutations, and transport parse error behavior through routerOptions', async () => {
+    const helpers = makeHelpers();
+    const serverQc = await serverCache(helpers, [
+      ['other-a', 1n],
+      ['other-b', clock],
+    ]);
+    await serverQc.fetchInfiniteQuery({
+      ...helpers
+        .rpc(serverQc)
+        .post.list.infiniteQueryOptions({ limit: 1 }, { getNextPageParam: (p) => p.nextCursor }),
+      pages: 2,
+    });
+
+    const payload = structuredClone(helpers.hydration.routerOptions(serverQc).dehydrate());
+    const browserQc = makeQueryClient();
+    const order: Array<ReadonlyArray<unknown>> = [];
+    const unsubscribe = browserQc.getQueryCache().subscribe((event) => {
+      if (event.type === 'added') order.push(event.query.queryKey);
+    });
+    helpers.hydration.routerOptions(browserQc).hydrate(payload);
+    unsubscribe();
+
+    expect(order).toEqual([
+      ['other-a'],
+      ['other-b'],
+      [['post', 'byId'], { input: { id: 1 }, type: 'query' }],
+      [['post', 'byId'], { input: { id: 404 }, type: 'query' }],
+      [['post', 'list'], { input: { limit: 1 }, type: 'infinite' }],
+    ]);
+    expect(
+      browserQc.getQueryData(helpers.rpc(browserQc).post.list.infiniteQueryKey({ limit: 1 }))
+        ?.pages,
+    ).toHaveLength(2);
+    expectRpcQueriesDecoded(helpers, browserQc);
+
+    // Invalid JSON in queryState retains standard JSON.parse SyntaxError behavior.
+    expect(() =>
+      helpers.hydration
+        .routerOptions(makeQueryClient())
+        .hydrate({ queryState: '{not-json', otherState: { queries: [], mutations: [] } }),
+    ).toThrow(SyntaxError);
+  });
 });

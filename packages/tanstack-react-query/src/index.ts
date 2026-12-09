@@ -29,8 +29,11 @@ export type {
   RpcOptionsProxyOptions,
   RpcOptionsProxyOptionsBase,
 } from './createOptionsProxy.js';
-export { createHydrationHelpers, dehydrate, hydrate } from './Hydration.js';
+export { createHydrationHandoff, createHydrationHelpers, dehydrate, hydrate } from './Hydration.js';
 export type {
+  EncodedHydrationQueries,
+  HydrationHandoff,
+  HydrationHandoffState,
   HydrationHelpers,
   HydrationHelpersOptions,
   RpcDehydrateOptions,

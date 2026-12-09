@@ -11,6 +11,7 @@ import { Effect, Option, Schema } from 'effect';
 import * as React from 'react';
 import { assert, describe, expect, test } from 'vite-plus/test';
 import {
+  createHydrationHandoff,
   createHydrationHelpers,
   createRpcContext,
   createRpcOptionsProxy,
@@ -592,5 +593,178 @@ describe('hydrate', () => {
 
     serverQc.clear();
     browserQc.clear();
+  });
+});
+
+describe('createHydrationHandoff', () => {
+  test('partitions mixed caches, preserves relative order, mutations, and reassembles other-queries-first', async () => {
+    const fixture = makeFixture();
+    const client = createClient(appRouter, { link: localLink({ handlers: fixture.handlers }) });
+    const serverQc = makeQueryClient();
+    const rpc = createRpcOptionsProxy({ client, queryClient: serverQc });
+
+    serverQc.setQueryData(['other-first'], { at: todosDate });
+    await serverQc.prefetchQuery(rpc.post.byId.queryOptions({ id: 1 }));
+    serverQc.setQueryData(['other-second'], 42n);
+    await serverQc.prefetchQuery(rpc.post.byId.queryOptions({ id: 404 }));
+    await serverQc.prefetchInfiniteQuery({
+      ...rpc.post.list.infiniteQueryOptions({}, { getNextPageParam: (page) => page.nextCursor }),
+      pages: 2,
+    });
+
+    // Seed a paused/pending mutation so TanStack includes it in `mutations`.
+    const mutation = serverQc
+      .getMutationCache()
+      .build(serverQc, { mutationKey: ['save'], mutationFn: async () => 'done' });
+    mutation.state.isPaused = true;
+
+    const handoff = createHydrationHandoff(appRouter);
+    const { encodedQueries, otherState } = handoff.dehydrate(serverQc, {
+      shouldDehydrateMutation: () => true,
+    });
+
+    // Encoded partition holds only router queries in relative order and is JSON-safe.
+    expect(encodedQueries.queries.map((q) => q.queryKey)).toEqual([
+      [['post', 'byId'], { input: { id: 1 }, type: 'query' }],
+      [['post', 'byId'], { input: { id: 404 }, type: 'query' }],
+      [['post', 'list'], { input: {}, type: 'infinite' }],
+    ]);
+    const wireEncoded = JSON.parse(JSON.stringify(encodedQueries));
+
+    // Other partition holds unrelated queries (preserving Date/bigint) and all mutations.
+    expect(otherState.queries.map((q) => q.queryKey)).toEqual([['other-first'], ['other-second']]);
+    expect(otherState.queries[0]?.state.data).toEqual({ at: todosDate });
+    expect(otherState.queries[1]?.state.data).toBe(42n);
+    expect(otherState.mutations).toHaveLength(1);
+    expect(otherState.mutations[0]?.mutationKey).toEqual(['save']);
+
+    const browserQc = makeQueryClient();
+    const observedOrder: Array<ReadonlyArray<unknown>> = [];
+    const unsubscribe = browserQc.getQueryCache().subscribe((event) => {
+      if (event.type === 'added') observedOrder.push(event.query.queryKey);
+    });
+
+    handoff.hydrate(browserQc, {
+      encodedQueries: wireEncoded,
+      otherState: structuredClone(otherState),
+    });
+    unsubscribe();
+
+    // Other queries are reassembled before encoded router queries, preserving order in each partition.
+    expect(observedOrder).toEqual([
+      ['other-first'],
+      ['other-second'],
+      [['post', 'byId'], { input: { id: 1 }, type: 'query' }],
+      [['post', 'byId'], { input: { id: 404 }, type: 'query' }],
+      [['post', 'list'], { input: {}, type: 'infinite' }],
+    ]);
+
+    const hydratedPost = browserQc.getQueryData(rpc.post.byId.queryKey({ id: 1 }));
+    expect(hydratedPost).toBeInstanceOf(Post);
+    expect(hydratedPost?.shout()).toBe('HELLO WORLD!');
+    expect(hydratedPost?.createdAt).toBeInstanceOf(Date);
+    expect(browserQc.getQueryState(rpc.post.byId.queryKey({ id: 404 }))?.error).toBeInstanceOf(
+      PostNotFound,
+    );
+    const hydratedList = browserQc.getQueryData(rpc.post.list.infiniteQueryKey({}));
+    expect(hydratedList?.pages.map((p) => p.items[0]?.shout())).toEqual([
+      'HELLO WORLD!',
+      'POST 2!',
+    ]);
+    expect(hydratedList?.pageParams).toEqual([undefined, 1]);
+    expect(browserQc.getQueryData(['other-first'])).toEqual({ at: todosDate });
+    expect(browserQc.getQueryData(['other-second'])).toBe(42n);
+    expect(browserQc.getMutationCache().getAll()).toHaveLength(1);
+
+    // Repeated hydration is safe and preserves decoded instances.
+    handoff.hydrate(browserQc, {
+      encodedQueries: wireEncoded,
+      otherState: structuredClone(otherState),
+    });
+    expect(browserQc.getQueryData(rpc.post.byId.queryKey({ id: 1 }))).toBeInstanceOf(Post);
+
+    serverQc.clear();
+    browserQc.clear();
+    await client.dispose();
+  });
+
+  test('supports keyPrefix, empty-prefix normalization, foreign-router filtering, pending promises, custom serializers, and empty state', async () => {
+    const fixture = makeFixture();
+    const client = createClient(appRouter, { link: localLink({ handlers: fixture.handlers }) });
+    const serverQc = makeQueryClient();
+    const plainRpc = createRpcOptionsProxy({ client, queryClient: serverQc });
+    const prefixedRpc = createRpcOptionsProxy<AppRouter, { keyPrefix: true }>({
+      client,
+      queryClient: serverQc,
+      keyPrefix: 'tenant',
+    });
+
+    await serverQc.prefetchQuery(plainRpc.post.byId.queryOptions({ id: 1 }));
+    await serverQc.prefetchQuery(prefixedRpc.post.byId.queryOptions({ id: 2 }));
+    serverQc.setQueryData(['other'], 'plain');
+
+    // Empty prefix normalizes to unprefixed ownership and filters foreign-prefixed queries out.
+    const emptyPrefixHandoff = createHydrationHandoff(appRouter, { keyPrefix: '' });
+    const unprefixed = emptyPrefixHandoff.dehydrate(serverQc);
+    expect(unprefixed.encodedQueries.queries.map((q) => q.queryKey)).toEqual([
+      [['post', 'byId'], { input: { id: 1 }, type: 'query' }],
+    ]);
+    expect(unprefixed.otherState.queries.map((q) => q.queryKey)).toEqual([['other']]);
+
+    // Prefixed handoff owns only its prefix and composes with serializeData/deserializeData.
+    const prefixedHandoff = createHydrationHandoff(appRouter, { keyPrefix: 'tenant' });
+    const serialized = prefixedHandoff.dehydrate(serverQc, {
+      serializeData: (value: unknown) => ({ wrapped: value }),
+    });
+    expect(serialized.encodedQueries.queries.map((q) => q.queryKey)).toEqual([
+      [['tenant'], ['post', 'byId'], { input: { id: 2 }, type: 'query' }],
+    ]);
+    expect(serialized.otherState.queries[0]?.state.data).toEqual({ wrapped: 'plain' });
+
+    const browserQc = makeQueryClient();
+    prefixedHandoff.hydrate(
+      browserQc,
+      {
+        encodedQueries: JSON.parse(JSON.stringify(serialized.encodedQueries)),
+        otherState: JSON.parse(JSON.stringify(serialized.otherState)),
+      },
+      { defaultOptions: { deserializeData: (value: { wrapped: unknown }) => value.wrapped } },
+    );
+    expect(browserQc.getQueryData(prefixedRpc.post.byId.queryKey({ id: 2 }))).toBeInstanceOf(Post);
+    expect(browserQc.getQueryData(['other'])).toBe('plain');
+
+    // Pending queries preserve live promises through shared handoff operations.
+    const pendingServerQc = makeQueryClient();
+    const pendingRpc = createRpcOptionsProxy({ client, queryClient: pendingServerQc });
+    void pendingServerQc.prefetchQuery(pendingRpc.post.byId.queryOptions({ id: 3 }));
+    const handoff = createHydrationHandoff(appRouter);
+    const pendingState = handoff.dehydrate(pendingServerQc, { shouldDehydrateQuery: () => true });
+    expect(pendingState.encodedQueries.queries[0]?.promise).toBeDefined();
+
+    const pendingBrowserQc = makeQueryClient();
+    handoff.hydrate(pendingBrowserQc, pendingState);
+    const resolved = await pendingBrowserQc.fetchQuery({
+      ...pendingRpc.post.byId.queryOptions({ id: 3 }),
+      staleTime: Infinity,
+    });
+    expect(resolved).toBeInstanceOf(Post);
+
+    // Empty state dehydrates and hydrates cleanly.
+    const emptyServerQc = makeQueryClient();
+    const emptyState = handoff.dehydrate(emptyServerQc);
+    expect(emptyState.encodedQueries.queries).toEqual([]);
+    expect(emptyState.otherState.queries).toEqual([]);
+    expect(emptyState.otherState.mutations).toEqual([]);
+    const emptyBrowserQc = makeQueryClient();
+    handoff.hydrate(emptyBrowserQc, emptyState);
+    expect(emptyBrowserQc.getQueryCache().getAll()).toEqual([]);
+
+    serverQc.clear();
+    browserQc.clear();
+    pendingServerQc.clear();
+    pendingBrowserQc.clear();
+    emptyServerQc.clear();
+    emptyBrowserQc.clear();
+    await client.dispose();
   });
 });

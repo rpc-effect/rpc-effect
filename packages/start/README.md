@@ -67,9 +67,12 @@ hydration that keeps `Schema.Class` / `TaggedError` instances.
 - Typed failures and defects are encoded in the response `Exit` with status `200`.
 - `rpc(queryClient)` is memoized per `QueryClient`; `RpcProvider` needs `client` and
   `queryClient` props (and `keyPrefix` with the `{ keyPrefix: true }` flag).
-- `hydration.routerOptions` payload `{ queryState, otherState }`: only the rpc queries are
-  Schema-encoded into the `queryState` JSON string; other queries and mutations go unchanged to
-  Start's serializer.
+- `hydration.routerOptions` payload `{ queryState, otherState }`: marker classification,
+  partitioning and reassembly are owned by `@rpc-effect/tanstack-react-query`'s shared hydration
+  handoff; Start only JSON-stringifies the encoded RPC queries into `queryState`, parses them on
+  receipt and passes `otherState` (unrelated queries and all dehydrated mutations) unchanged to
+  Start's serializer. Because `queryState` is JSON-stringified, `routerOptions` does not stream
+  pending queries — `await` `ensureQueryData` / `prefetchQuery` in loaders.
 - Relative browser-client urls are resolved with `getBaseUrl()`: `serverOrigin` → `PUBLIC_URL` /
   `URL` → `https://$VERCEL_URL` → `http://localhost:$PORT` on the server.
 - `router` is a `Router.Input` (a `Router.make` router or a router service class); types use
@@ -284,13 +287,15 @@ serializer. That serializer does not know your `Schema.Class` instances, `Date` 
 them, or `TaggedError`s. `hydration.routerOptions(queryClient)` replaces it for the queries of
 your rpc router:
 
-- `dehydrate` encodes each query's data (and error) with the procedure's schema (`createdAt` →
-  ISO string).
-- `hydrate` decodes it back into instances. Methods still work, `createdAt` is a `Date`, and a
-  failed query's error is a `PostNotFound`.
+- `dehydrate` delegates classification and partitioning to `@rpc-effect/tanstack-react-query`'s
+  shared hydration handoff: each rpc query's data (and error) is encoded with its procedure's
+  schema (`createdAt` → ISO string) and JSON-stringified into `queryState`.
+- `hydrate` parses `queryState` and delegates reassembly and decoding back to instances. Methods
+  still work, `createdAt` is a `Date`, and a failed query's error is a `PostNotFound`.
 
-Queries with other keys are passed through unchanged to Start's own serializer, so their `Date`
-or `bigint` values survive.
+Queries with other keys and all dehydrated mutations stay in `otherState` for Start's own
+serializer, so their `Date` or `bigint` values survive. Because `queryState` crosses as JSON,
+pending queries are not streamed through `routerOptions`; `await` prefetches in loaders.
 
 The payload covers what the loaders put in the cache (the `ensureQueryData` pattern below). If
 you also want the ssr-query integration (for example to stream queries started during render),

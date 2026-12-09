@@ -133,6 +133,10 @@ export function PostTitle({ id }: { id: number }) {
   Mutations get no signal.
 - SSR state for router queries must go through this package's `dehydrate` / `hydrate` /
   `HydrationBoundary`, bound to the same router on both sides, to keep class instances.
+- This package's hydration module owns schema-encoding marker classification, partitioning and
+  reassembly for framework adapters (through the internal `createHydrationHandoff` export). Shared
+  handoff operations preserve live pending promises; JSON-stringifying transports (such as Start's
+  `routerOptions`) do not stream pending queries.
 - Calling a helper of the wrong kind (`queryOptions` on a mutation) throws at call time.
 - Every function taking a router (`createHydrationHelpers`, `dehydrate`, `hydrate`) and
   `createRpcContext<R>()` accept a router service class too (normalised with `Router.from`).

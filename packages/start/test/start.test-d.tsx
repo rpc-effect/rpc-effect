@@ -16,7 +16,11 @@ import {
   createServerClient,
   createStartHandler,
   createStartHelpers,
+  createStartHydration,
+  type StartDehydratedQueries,
   type StartHandler,
+  type StartHydration,
+  type StartRouterHydrationOptions,
 } from '../src/index.js';
 import { rootRoute, rpc, rpcHandler } from './app.js';
 import {
@@ -133,5 +137,17 @@ describe('createStartHelpers', () => {
     expectTypeOf(prefixed.rpc).returns.toEqualTypeOf<
       RpcOptionsProxy<AppRouter, { keyPrefix: true }>
     >();
+  });
+
+  test('createStartHydration preserves exported types and payload compatibility', () => {
+    const startHydration = createStartHydration(appRouter);
+    expectTypeOf(startHydration).toEqualTypeOf<StartHydration>();
+    const routerOpts = startHydration.routerOptions(queryClient);
+    expectTypeOf(routerOpts).toEqualTypeOf<StartRouterHydrationOptions>();
+    const dehydrated = routerOpts.dehydrate();
+    expectTypeOf(dehydrated).toEqualTypeOf<StartDehydratedQueries>();
+    expectTypeOf(dehydrated.queryState).toEqualTypeOf<string>();
+    expectTypeOf(dehydrated.otherState).toEqualTypeOf<any>();
+    expectTypeOf(routerOpts.hydrate).parameter(0).toEqualTypeOf<StartDehydratedQueries>();
   });
 });
