@@ -1,6 +1,6 @@
 {
   "name": "@rpc-effect/codegen",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Schema code generator, CLI, and bundler plugins for effect-trpc routers",
   "homepage": "https://effect-trpc-docs.vercel.app",
   "bugs": {

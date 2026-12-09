@@ -1,6 +1,6 @@
 {
   "name": "@rpc-effect/test-utils",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Shared test harnesses for testing effect-trpc routers against real HTTP servers, fetch handlers, and callers",
   "homepage": "https://effect-trpc-docs.vercel.app",
   "bugs": {

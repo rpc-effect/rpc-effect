@@ -1,6 +1,6 @@
 {
   "name": "@rpc-effect/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Router and procedure definitions, typed client error model, HttpContext, and Schema JSON codecs for effect-trpc",
   "homepage": "https://effect-trpc-docs.vercel.app",
   "bugs": {
