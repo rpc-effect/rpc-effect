@@ -217,8 +217,6 @@ const unwrap = (node: Expression): Expression =>
 const isNamed = (node: Node, name: string): boolean => isIdentifier(node) && node.text === name;
 
 /** The packages whose exports the generator reads (`Procedure`, `Router`, `query`, `Effect`). */
-const KNOWN_PACKAGES = new Set(['@rpc-effect/core', 'effect']);
-
 const packageNames = new Map<string, string | undefined>();
 
 /** The `name` of the nearest `package.json` above `dir` (cached per directory). */
@@ -244,44 +242,51 @@ const packageNameOf = (dir: string): string | undefined => {
   return name;
 };
 
+/** The package each export the generator reads is declared in. */
+const packageOfExport = (name: string): string =>
+  name === 'Effect' ? 'effect' : '@rpc-effect/core';
+
 /**
- * The names `node` (an identifier or `ns.Name`) is known by when its symbol is declared in
- * `@rpc-effect/core` or `effect` (a name the checker cannot resolve counts as written): as
- * exported where it is read
- * (`Core.Procedure`), as imported (`Procedure` in `import { Procedure as Proc }`) and as declared
- * after every re-export. A re-exported namespace (`Effect` from 'effect', also renamed by a
- * barrel) is named by its module's file. Anything declared elsewhere (`helpers.query`, a local
- * `query` imported as `q`) has no export name.
+ * What `node` (an identifier or `ns.Name`) refers to: the name it is declared under, after
+ * import aliases and re-exports (`Proc` in `import { Procedure as Proc }` and `Core.Procedure`
+ * are `Procedure`; a re-exported namespace such as `Effect` from 'effect', renamed by a barrel or
+ * not, is named by its module's file), and the package that declares it. A property or method
+ * (`helpers.query`) is no export. A plain identifier the checker cannot resolve counts as
+ * written, with no package.
  */
-const namesOf = (ctx: Ctx, node: Node): ReadonlySet<string> => {
-  const names = new Set<string>();
+const exportOf = (
+  ctx: Ctx,
+  node: Node,
+): { readonly name: string; readonly pkg: string | undefined } | undefined => {
   const at = isPropertyAccessExpression(node) ? node.name : node;
-  if (!isIdentifier(at)) return names;
+  if (!isIdentifier(at)) return undefined;
   const symbol = ctx.checker.getSymbolAtLocation(at);
-  // Unresolved (no checker symbol): fall back to the name as written, as before symbols.
-  if (symbol === undefined) {
-    if (at === node) names.add(at.text);
-    return names;
-  }
-  const isAlias = (symbol.flags & SymbolFlags.Alias) !== 0;
-  const resolved = isAlias ? ctx.checker.getAliasedSymbol(symbol) : symbol;
+  if (symbol === undefined) return at === node ? { name: at.text, pkg: undefined } : undefined;
+  const resolved = symbol.flags & SymbolFlags.Alias ? ctx.checker.getAliasedSymbol(symbol) : symbol;
+  if (resolved.flags & (SymbolFlags.Property | SymbolFlags.Method)) return undefined;
   const target = resolved.declarations[0]?.resolve(ctx.project);
-  if (target === undefined) return names;
-  const declaredIn = packageNameOf(path.dirname(target.getSourceFile().fileName));
-  if (declaredIn === undefined || !KNOWN_PACKAGES.has(declaredIn)) return names;
-  if (resolved.flags & (SymbolFlags.Property | SymbolFlags.Method)) return names;
-  names.add(symbol.name);
-  const decl = isAlias ? symbol.declarations[0]?.resolve(ctx.project) : undefined;
-  if (decl !== undefined && isImportSpecifier(decl))
-    names.add((decl.propertyName ?? decl.name).text);
-  if (resolved.flags & SymbolFlags.ValueModule && isSourceFile(target))
-    names.add(path.basename(target.fileName).replace(/\.d\.[cm]?ts$|\.[cm]?[jt]s$/, ''));
-  else names.add(resolved.name);
-  return names;
+  if (target === undefined) return undefined;
+  const pkg = packageNameOf(path.dirname(target.getSourceFile().fileName));
+  const name =
+    resolved.flags & SymbolFlags.ValueModule && isSourceFile(target)
+      ? path.basename(target.fileName).replace(/\.d\.[cm]?ts$|\.[cm]?[jt]s$/, '')
+      : resolved.name;
+  return { name, pkg };
 };
 
-/** Whether `node` refers to the export `name` (`Procedure`, `Router`, `Effect`, ...) under any local name. */
-const refersTo = (ctx: Ctx, node: Node, name: string): boolean => namesOf(ctx, node).has(name);
+/**
+ * Whether `node` refers to the export `name` (`Procedure`, `Router`, `query`, `Effect`) of its
+ * package (`@rpc-effect/core`, or `effect` for `Effect`), under any local name. A local export of
+ * the same name (`query` from './factories.js', `identity as query` from 'effect') does not.
+ */
+const refersTo = (ctx: Ctx, node: Node, name: string): boolean => {
+  const found = exportOf(ctx, node);
+  return (
+    found !== undefined &&
+    found.name === name &&
+    (found.pkg === undefined || found.pkg === packageOfExport(name))
+  );
+};
 
 /** `Router.make({...})` (the call, unwrapped). */
 const asRouterMake = (ctx: Ctx, node: Expression): ObjectLiteralExpression | undefined => {
@@ -1319,7 +1324,7 @@ const asProcedure = (ctx: Ctx, node: Expression): ProcNode | undefined => {
 const asLegacy = (ctx: Ctx, node: Expression): LegacyNode | undefined => {
   const { top, middlewares } = trailingSteps(node);
   if (!isCallExpression(top)) return undefined;
-  return [...namesOf(ctx, top.expression)].some((name) => LEGACY.has(name))
+  return [...LEGACY].some((name) => refersTo(ctx, top.expression, name))
     ? { kind: 'legacy', call: top, middlewares }
     : undefined;
 };

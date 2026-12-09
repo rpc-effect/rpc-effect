@@ -90,6 +90,23 @@ describe('aliased and namespace imports', () => {
       generate({ project: path.join(dir, 'tsconfig.json'), routers: [sameName], write: false })
         .errors,
     ).toEqual([expect.stringMatching(/samename\.ts:3: cannot read this router entry statically/)]);
+    // Another package's export imported under a core constructor's name.
+    const borrowed = path.join(dir, 'borrowed.ts');
+    writeFileSync(
+      borrowed,
+      [
+        "import { Effect, identity as query, Schema } from 'effect';",
+        "import { Procedure, Router } from '@rpc-effect/core';",
+        'export const BorrowedRouter = Router.make({',
+        "  hello: query(Procedure.output(Schema.String).query(() => Effect.succeed('hello'))),",
+        '});',
+        '',
+      ].join('\n'),
+    );
+    expect(
+      generate({ project: path.join(dir, 'tsconfig.json'), routers: [borrowed], write: false })
+        .errors,
+    ).toEqual([expect.stringMatching(/borrowed\.ts:4: cannot read this router entry statically/)]);
   });
 
   it('type-checks both generated modules', () => {
