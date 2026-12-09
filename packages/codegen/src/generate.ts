@@ -216,12 +216,36 @@ const unwrap = (node: Expression): Expression =>
 
 const isNamed = (node: Node, name: string): boolean => isIdentifier(node) && node.text === name;
 
+/** The packages whose exports the generator reads (`Procedure`, `Router`, `query`, `Effect`). */
+const KNOWN_PACKAGES = new Set(['@rpc-effect/core', 'effect']);
+
+const packageNames = new Map<string, string | undefined>();
+
+/** The `name` of the nearest `package.json` above `dir` (cached per directory). */
+const packageNameOf = (dir: string): string | undefined => {
+  if (packageNames.has(dir)) return packageNames.get(dir);
+  const manifest = path.join(dir, 'package.json');
+  let name: string | undefined;
+  if (existsSync(manifest)) {
+    const parsed: unknown = JSON.parse(readFileSync(manifest, 'utf8'));
+    const value: unknown =
+      typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'name') : undefined;
+    name = typeof value === 'string' ? value : undefined;
+  } else {
+    const parent = path.dirname(dir);
+    name = parent === dir ? undefined : packageNameOf(parent);
+  }
+  packageNames.set(dir, name);
+  return name;
+};
+
 /**
  * The names `node` (an identifier or `ns.Name`) is known by: a plain identifier as written; then,
- * through its symbol, as exported where it is read (`Core.Procedure`), as imported (`Procedure`
- * in `import { Procedure as Proc }`) and as declared after every re-export. A re-exported
- * namespace (`Effect` from 'effect', also renamed by a barrel) is named by its module's file.
- * A property or method of some object (`db.query`) has no export name.
+ * when its symbol is declared in `@rpc-effect/core` or `effect`, as exported where it is read
+ * (`Core.Procedure`), as imported (`Procedure` in `import { Procedure as Proc }`) and as declared
+ * after every re-export. A re-exported namespace (`Effect` from 'effect', also renamed by a
+ * barrel) is named by its module's file. Anything declared elsewhere (`helpers.query`, a local
+ * `query` imported as `q`) has no export name.
  */
 const namesOf = (ctx: Ctx, node: Node): ReadonlySet<string> => {
   const names = new Set<string>();
@@ -232,13 +256,16 @@ const namesOf = (ctx: Ctx, node: Node): ReadonlySet<string> => {
   if (symbol === undefined) return names;
   const isAlias = (symbol.flags & SymbolFlags.Alias) !== 0;
   const resolved = isAlias ? ctx.checker.getAliasedSymbol(symbol) : symbol;
+  const target = resolved.declarations[0]?.resolve(ctx.project);
+  if (target === undefined) return names;
+  const declaredIn = packageNameOf(path.dirname(target.getSourceFile().fileName));
+  if (declaredIn === undefined || !KNOWN_PACKAGES.has(declaredIn)) return names;
   if (resolved.flags & (SymbolFlags.Property | SymbolFlags.Method)) return names;
   names.add(symbol.name);
   const decl = isAlias ? symbol.declarations[0]?.resolve(ctx.project) : undefined;
   if (decl !== undefined && isImportSpecifier(decl))
     names.add((decl.propertyName ?? decl.name).text);
-  const target = resolved.declarations[0]?.resolve(ctx.project);
-  if (resolved.flags & SymbolFlags.ValueModule && target !== undefined && isSourceFile(target))
+  if (resolved.flags & SymbolFlags.ValueModule && isSourceFile(target))
     names.add(path.basename(target.fileName).replace(/\.d\.[cm]?ts$|\.[cm]?[jt]s$/, ''));
   else names.add(resolved.name);
   return names;

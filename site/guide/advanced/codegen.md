@@ -152,6 +152,7 @@ Errors that a procedure's middleware declares are not repeated.
   the fix.
 - `Procedure`, `Router`, `query` and `Effect` are recognised by what they refer to, so
   `import { Procedure as Proc }` and `import * as Core from '@rpc-effect/core'` both work. A
-  local copy (`const P = Procedure`) does not.
+  local copy (`const P = Procedure`) does not, and a same-named factory of your own module
+  (`helpers.query()`) is reported instead of being copied into the client module.
 
 :::

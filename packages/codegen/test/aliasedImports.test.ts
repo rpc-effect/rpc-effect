@@ -41,26 +41,40 @@ describe('aliased and namespace imports', () => {
     expect(client).toContain('version:');
   });
 
-  it('a method named like an export (`helpers.query`) is not read as that export', () => {
-    const file = path.join(dir, 'lookalike.ts');
+  it('a factory named like an export is not read as that export', () => {
+    // A local module exporting `query`: a handler-bearing factory, not the core constructor.
     writeFileSync(
-      file,
+      path.join(dir, 'factories.ts'),
       [
-        "import { Schema } from 'effect';",
-        "import { query, Router } from '@rpc-effect/core';",
-        'const helpers = { query: () => query({ success: Schema.String }) };',
-        'export const LookalikeRouter = Router.make({ ok: query(), odd: helpers.query() });',
+        "import { Effect, Schema } from 'effect';",
+        "import { Procedure } from '@rpc-effect/core';",
+        "export const query = () => Procedure.output(Schema.String).query(() => Effect.succeed('x'));",
         '',
       ].join('\n'),
     );
-    const lookalike = generate({
-      project: path.join(dir, 'tsconfig.json'),
-      routers: [file],
-      write: false,
-    });
-    expect(lookalike.errors).toEqual([
-      expect.stringMatching(/lookalike\.ts:4: cannot read this router entry statically/),
-    ]);
+    const read = (entry: string): ReadonlyArray<string> => {
+      const file = path.join(dir, 'lookalike.ts');
+      writeFileSync(
+        file,
+        [
+          "import { Schema } from 'effect';",
+          "import { query, Router } from '@rpc-effect/core';",
+          "import * as factories from './factories.js';",
+          "import { query as q } from './factories.js';",
+          'const helpers = { query: () => query({ success: Schema.String }) };',
+          `export const LookalikeRouter = Router.make({ ok: query(), odd: ${entry} });`,
+          '',
+        ].join('\n'),
+      );
+      return generate({ project: path.join(dir, 'tsconfig.json'), routers: [file], write: false })
+        .errors;
+    };
+    const rejected = [
+      expect.stringMatching(/lookalike\.ts:6: cannot read this router entry statically/),
+    ];
+    expect(read('helpers.query()')).toEqual(rejected); // a method of a local object
+    expect(read('factories.query()')).toEqual(rejected); // a namespace import of a local module
+    expect(read('q()')).toEqual(rejected); // a local export imported under another name
   });
 
   it('type-checks both generated modules', () => {

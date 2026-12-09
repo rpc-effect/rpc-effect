@@ -668,9 +668,16 @@ type OutputCheck<V, S, Path extends string> = S extends {
 
 type IsUnknownOrAny<T> = unknown extends T ? true : false;
 
-/** The literal `_tag`s of the tagged members of `T` (a `_tag: string` names none). */
-type TagsOf<T> = T extends { readonly _tag: infer Tag extends string }
-  ? string extends Tag
+/**
+ * The literal `_tag`s of the tagged members of `T`. A tag that names no finite set (`string`, a
+ * template literal such as `Http${number}`) is left out: the generator cannot list it either.
+ */
+type TagsOf<T> = T extends { readonly _tag: infer Tag extends string } ? FiniteTags<Tag> : never;
+
+// `Record<K, 1>` has required keys only for literal `K`; `string` and template literals make it
+// an index signature that `{}` satisfies.
+type FiniteTags<Tag extends string> = Tag extends unknown
+  ? {} extends Record<Tag, 1>
     ? never
     : Tag
   : never;

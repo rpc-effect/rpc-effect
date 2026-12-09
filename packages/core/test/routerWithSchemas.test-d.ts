@@ -165,6 +165,19 @@ describe('Router.withSchemas failure check (`defects`)', () => {
       x: Procedure.query(() => Effect.fail({ _tag: 'dynamic' })),
     });
     Router.withSchemas(loose, { x: { defects: [] } });
+    // Nor does a template-literal tag (codegen lists none), next to a literal one that is checked.
+    const patterned = Router.make({
+      x: Procedure.query(() =>
+        Effect.fail(
+          Math.random() > 0.5
+            ? { _tag: `Http404` as `Http${number}` }
+            : { _tag: 'Timeout' as const },
+        ),
+      ),
+    });
+    Router.withSchemas(patterned, { x: { defects: ['Timeout'] } });
+    // @ts-expect-error -- the literal `Timeout` is still checked
+    Router.withSchemas(patterned, { x: { defects: [] } });
     // Without `defects` (a hand-written overlay) the failures are not checked.
     const handWritten = Router.withSchemas(router, { load: { output: Post } });
     expectTypeOf<inferOutput<typeof handWritten.record.load>>().toEqualTypeOf<Post>();
