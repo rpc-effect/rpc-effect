@@ -240,8 +240,9 @@ const packageNameOf = (dir: string): string | undefined => {
 };
 
 /**
- * The names `node` (an identifier or `ns.Name`) is known by: a plain identifier as written; then,
- * when its symbol is declared in `@rpc-effect/core` or `effect`, as exported where it is read
+ * The names `node` (an identifier or `ns.Name`) is known by when its symbol is declared in
+ * `@rpc-effect/core` or `effect` (a name the checker cannot resolve counts as written): as
+ * exported where it is read
  * (`Core.Procedure`), as imported (`Procedure` in `import { Procedure as Proc }`) and as declared
  * after every re-export. A re-exported namespace (`Effect` from 'effect', also renamed by a
  * barrel) is named by its module's file. Anything declared elsewhere (`helpers.query`, a local
@@ -251,9 +252,12 @@ const namesOf = (ctx: Ctx, node: Node): ReadonlySet<string> => {
   const names = new Set<string>();
   const at = isPropertyAccessExpression(node) ? node.name : node;
   if (!isIdentifier(at)) return names;
-  if (at === node) names.add(at.text);
   const symbol = ctx.checker.getSymbolAtLocation(at);
-  if (symbol === undefined) return names;
+  // Unresolved (no checker symbol): fall back to the name as written, as before symbols.
+  if (symbol === undefined) {
+    if (at === node) names.add(at.text);
+    return names;
+  }
   const isAlias = (symbol.flags & SymbolFlags.Alias) !== 0;
   const resolved = isAlias ? ctx.checker.getAliasedSymbol(symbol) : symbol;
   const target = resolved.declarations[0]?.resolve(ctx.project);

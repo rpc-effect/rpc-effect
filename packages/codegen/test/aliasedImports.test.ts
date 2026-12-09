@@ -75,6 +75,21 @@ describe('aliased and namespace imports', () => {
     expect(read('helpers.query()')).toEqual(rejected); // a method of a local object
     expect(read('factories.query()')).toEqual(rejected); // a namespace import of a local module
     expect(read('q()')).toEqual(rejected); // a local export imported under another name
+    // A local export imported under the same name as the core constructor.
+    const sameName = path.join(dir, 'samename.ts');
+    writeFileSync(
+      sameName,
+      [
+        "import { Router } from '@rpc-effect/core';",
+        "import { query } from './factories.js';",
+        'export const SameNameRouter = Router.make({ odd: query() });',
+        '',
+      ].join('\n'),
+    );
+    expect(
+      generate({ project: path.join(dir, 'tsconfig.json'), routers: [sameName], write: false })
+        .errors,
+    ).toEqual([expect.stringMatching(/samename\.ts:3: cannot read this router entry statically/)]);
   });
 
   it('type-checks both generated modules', () => {

@@ -652,13 +652,23 @@ type UnresolvedTag<R> = R extends unknown
     : never
   : never;
 
+/**
+ * The members of `O` (each schema the overlay may install: `cond ? A : B` is `A | B`) whose type
+ * does not accept `Success`. One `Schema.Union([...])` is a single schema, checked as a whole.
+ */
+type RejectingSchemas<O extends Schema.Top, Success> = O extends Schema.Top
+  ? [Success] extends [O['Type']]
+    ? never
+    : O
+  : never;
+
 // The procedure's success type is what its handler returns: `A` for an inferred output
 // (`Procedure.InferredOutput<A>`), `void` for a handler that returns nothing.
 type OutputCheck<V, S, Path extends string> = S extends {
   readonly output: infer O extends Schema.Top;
 }
   ? V extends { readonly successSchema: infer Current extends Schema.Top }
-    ? [Current['Type']] extends [O['Type']]
+    ? [RejectingSchemas<O, Current['Type']>] extends [never]
       ? unknown
       : {
           readonly output: `the output schema of '${Path}' does not accept what its handler returns: the generated module is out of date, regenerate it (effect-trpc-codegen)`;

@@ -118,6 +118,12 @@ describe('Router.withSchemas types', () => {
       // @ts-expect-error -- a handler that now returns nothing cannot be sent with a Number schema
       v: { output: Schema.Finite },
     });
+    // Each schema the overlay may install must accept the value on its own.
+    const choose = Math.random() > 0.5;
+    Router.withSchemas(App, {
+      // @ts-expect-error -- `Schema.String` may be chosen and cannot send a number
+      admin: { count: { output: choose ? Schema.Finite : Schema.String } },
+    });
     // A wider schema accepts the handler's value.
     Router.withSchemas(App, {
       admin: { count: { output: Schema.Union([Schema.Finite, Schema.String]) } },
