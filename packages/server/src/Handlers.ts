@@ -44,18 +44,17 @@ type HandlerServices<Current extends Rpc.Any, Handler> =
     infer _Middleware,
     infer Requires
   >
-    ?
-        | Exclude<
-            Rpc.ExcludeProvides<
-              Handler extends (...args: ReadonlyArray<never>) => infer Result
-                ? ResultServices<Result>
-                : never,
-              Current,
-              Tag
-            >,
-            Scope.Scope
-          >
-        | Requires
+    ? | Exclude<
+          Rpc.ExcludeProvides<
+            Handler extends (...args: ReadonlyArray<never>) => infer Result
+              ? ResultServices<Result>
+              : never,
+            Current,
+            Tag
+          >,
+          Scope.Scope
+        >
+      | Requires
     : never;
 
 type NestedServices<Rec, H, Prefix extends string> = {

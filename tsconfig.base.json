@@ -23,6 +23,6 @@
     "sourceMap": true,
     "jsx": "react-jsx",
     "types": ["node"],
-    "plugins": [{ "name": "@effect/language-service" }]
+    "plugins": [{ "name": "@effect/language-service", "diagnostics": false }]
   }
 }
