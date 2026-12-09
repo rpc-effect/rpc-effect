@@ -7,8 +7,8 @@
  *
  * @since 0.1.0
  */
-import type { inferClientInput, ProcedureCallOptions } from '@rpc-effect/client';
-import type { ClientError, inferError, inferOutput, ProcedureDef } from '@rpc-effect/core';
+import type { inferClientError, inferClientInput, ProcedureCallOptions } from '@rpc-effect/client';
+import type { inferOutput, ProcedureDef } from '@rpc-effect/core';
 import type { InfiniteData } from '@tanstack/react-query';
 
 /** Makes the given optional keys of `TObj` required. */
@@ -60,8 +60,8 @@ export type KeyPrefixOptions<TFeatureFlags extends FeatureFlags> =
  *
  * - `input`: what the client accepts (the payload's constructor input; `void` for no input)
  * - `output`: the decoded success value (the element type for subscriptions)
- * - `error`: `ClientError<E>` – the procedure's typed errors plus `RpcDefect`,
- *   `RpcTransportError` and `RpcInterrupted`
+ * - `error`: `inferClientError<D>` – the procedure's typed errors, any client-only middleware
+ *   failures (`clientError`), plus `RpcDefect`, `RpcTransportError` and `RpcInterrupted`
  *
  * @category type-level
  * @since 0.1.0
@@ -85,7 +85,7 @@ export interface ResolverDefOf<
 > extends ResolverDef {
   readonly input: inferClientInput<D>;
   readonly output: inferOutput<D>;
-  readonly error: ClientError<inferError<D>>;
+  readonly error: inferClientError<D>;
   readonly featureFlags: TFeatureFlags;
 }
 

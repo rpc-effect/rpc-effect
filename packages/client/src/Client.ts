@@ -24,6 +24,7 @@ import type {
   inferOutput,
   ProcedureDef,
   ProcedureInfo,
+  ProcedureWithHandler,
 } from '@rpc-effect/core';
 import { Context, Effect, Exit, Layer, ManagedRuntime, Option, Stream } from 'effect';
 import type { Schema, Scope } from 'effect';
@@ -77,8 +78,36 @@ export interface EffectCallOptions {
   readonly headers?: Headers.Input | undefined;
 }
 
+type DefOf<D> =
+  D extends ProcedureWithHandler<
+    infer K,
+    infer P,
+    infer S,
+    infer E,
+    infer Mw,
+    infer Rq,
+    infer _HandlerR
+  >
+    ? ProcedureDef<K, P, S, E, Mw, Rq>
+    : D;
+
 type PayloadOf<D> =
-  D extends ProcedureDef<infer _K, infer P, infer _S, infer _E, infer _M, infer _Rq> ? P : never;
+  DefOf<D> extends ProcedureDef<infer _K, infer P, infer _S, infer _E, infer _M, infer _Rq>
+    ? P
+    : never;
+
+type MiddlewareOf<D> = D extends unknown
+  ? DefOf<D> extends ProcedureDef<infer _K, infer _P, infer _S, infer _E, infer M, infer _Rq>
+    ? M
+    : never
+  : never;
+
+type MiddlewareClientErrorOf<D> =
+  MiddlewareOf<D> extends infer M
+    ? M extends { readonly '~ClientError': infer CE }
+      ? CE
+      : never
+    : never;
 
 /**
  * The input a client accepts for a procedure: the payload schema's constructor input (for a
@@ -92,8 +121,9 @@ export type inferClientInput<D extends ProcedureDef.Any> =
   PayloadOf<D> extends Schema.Top ? PayloadOf<D>['~type.make.in'] : never;
 
 /**
- * The rejection type of a Promise-client call: `ClientError<inferError<D>>`, i.e. the
- * procedure's errors or `RpcDefect` / `RpcTransportError` / `RpcInterrupted`.
+ * The rejection type of a Promise-client call: the procedure's schema errors, any client-only
+ * middleware failures (`clientError`), and the client infrastructure errors (`RpcDefect`,
+ * `RpcTransportError`, `RpcInterrupted`).
  *
  * **Example** (Narrowing a rejection by `_tag`)
  *
@@ -118,16 +148,22 @@ export type inferClientInput<D extends ProcedureDef.Any> =
  * @category type-level
  * @since 0.1.0
  */
-export type inferClientError<D extends ProcedureDef.Any> = ClientError<inferError<D>>;
+export type inferClientError<D extends ProcedureDef.Any> = ClientError<
+  inferError<D> | MiddlewareClientErrorOf<D>
+>;
 
 /**
- * The error channel of an Effect-client call: the procedure's errors plus `RpcTransportError`.
- * Defects and interruption are not in it; they stay in the `Cause`.
+ * The error channel of an Effect-client call: the procedure's schema errors, any client-only
+ * middleware failures (`clientError`), and `RpcTransportError`. Defects and interruption are not
+ * in it; they stay in the `Cause`.
  *
  * @category type-level
  * @since 0.1.0
  */
-export type inferEffectClientError<D extends ProcedureDef.Any> = inferError<D> | RpcTransportError;
+export type inferEffectClientError<D extends ProcedureDef.Any> =
+  | inferError<D>
+  | MiddlewareClientErrorOf<D>
+  | RpcTransportError;
 
 /**
  * The call arguments: the input is optional when the procedure takes no input (`void`), so
