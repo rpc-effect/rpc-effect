@@ -23,7 +23,7 @@ export const AppRouter = __Router.make({
     tree: __query({ success: __r3 }),
     forest: __query({ success: __Schema.mutable(__Schema.Array(__r3)) }),
     thread: __query({ success: __r5 }),
-    archive: __query({ success: __Schema.Struct({ archivedAt: __Schema.optional(__Schema.NullOr(__Schema.Date)), note: __Schema.Literal("it's \"quoted\"") }) }),
+    archive: __query({ success: __Schema.Struct({ archivedAt: __Schema.optionalKey(__Schema.NullOr(__Schema.Date)), note: __Schema.Literal("it's \"quoted\"") }) }),
     stats: __query({ success: __Schema.Struct({ total: __Schema.BigInt, tags: __Schema.ReadonlySet(__Schema.String), byAuthor: __Schema.ReadonlyMap(__Schema.String, __Schema.Number), counts: __Schema.Record(__Schema.String, __Schema.Number), latest: __Schema.UndefinedOr(__Schema.Date), titles: __Schema.mutable(__Schema.Array(__Schema.String)) }) }),
     ping: __mutation(),
   },

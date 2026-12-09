@@ -40,7 +40,7 @@ describe('generated client contract types', () => {
     expectTypeOf<Client.Output<C['data']['ping']>>().toEqualTypeOf<void>();
     expectTypeOf<Client.Output<C['data']['thread']>>().toEqualTypeOf<Thread>();
     expectTypeOf<Client.Output<C['data']['archive']>>().toEqualTypeOf<{
-      readonly archivedAt?: Date | null | undefined;
+      readonly archivedAt?: Date | null;
       readonly note: 'it\'s "quoted"';
     }>();
     expectTypeOf<Client.Output<C['admin']['count']>>().toEqualTypeOf<number>();
