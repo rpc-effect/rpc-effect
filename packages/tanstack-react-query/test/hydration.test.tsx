@@ -484,6 +484,29 @@ describe('hydrate', () => {
     browserQc.clear();
   });
 
+  test('infinite query dehydration omits a query whose cursor codec cannot be built, not the whole state', () => {
+    const symbolRouter = Router.make({
+      symbolCursor: query({
+        payload: {
+          cursor: Schema.optional(Schema.Struct({ [Symbol.for('token')]: Schema.String })),
+        },
+        success: Schema.String,
+      }),
+      plain: query({ success: Schema.String }),
+    });
+    const symbolHelpers = createHydrationHelpers(symbolRouter);
+    const serverQc = makeQueryClient();
+    const infiniteKey = [['symbolCursor'], { type: 'infinite' }] as const;
+    const plainKey = [['plain'], { type: 'query' }] as const;
+    serverQc.setQueryData(infiniteKey, { pages: ['ok'], pageParams: [undefined] });
+    serverQc.setQueryData(plainKey, 'kept');
+
+    const state = symbolHelpers.dehydrate(serverQc);
+
+    expect(state.queries.map((query) => query.queryKey)).toEqual([plainKey]);
+    serverQc.clear();
+  });
+
   test('infinite query hydration keeps an absent page param distinct from a cursor encoded as a missing key', () => {
     const keyRouter = Router.make({
       optionKey: query({

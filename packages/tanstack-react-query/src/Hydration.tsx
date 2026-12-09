@@ -461,14 +461,15 @@ export const dehydrate = (
       ];
     }
     const { info, type } = found;
-    const pageParams = type === 'infinite' ? pageParamCodecOf(info.rpc) : undefined;
+    // Built per page param (cached per procedure), so a cursor schema without a codec fails
+    // inside the per-query `try` below and omits this query only.
     const encode = (data: unknown): unknown =>
       serializeData(
         mapData(
           type,
           data,
           (value) => Codecs.encodeSuccessSync(info.rpc, value),
-          (param) => (pageParams === undefined ? param : pageParams.encode(param)),
+          (param) => pageParamCodecOf(info.rpc).encode(param),
         ),
       );
     const { data, error } = query.state;
@@ -532,13 +533,12 @@ const decodeState = (
     // Encoded by another router (or prefix): hydrated by that router's helpers, or fetched.
     if (found._tag !== 'owned') return [];
     const { info } = found;
-    const pageParams = marker.type === 'infinite' ? pageParamCodecOf(info.rpc) : undefined;
     const decode = (data: unknown): unknown =>
       mapData(
         marker.type,
         deserializeData(data),
         (value) => Codecs.decodeSuccessSync(info.rpc, value),
-        (param) => (pageParams === undefined ? param : pageParams.decode(param)),
+        (param) => pageParamCodecOf(info.rpc).decode(param),
       );
     try {
       const { data, error } = plain.state;
