@@ -33,7 +33,7 @@ Write routers with `Procedure` (`Procedure.input(...).query(handler)`) without m
 
 - `router.gen.ts` — server overlay (`Router.withSchemas(AppRouter, { ... })`); import on the server.
 - `router.client.gen.ts` — handler-free client contract with a compile-time parity check; import in browser/client bundles so server code never leaks.
-- CLI: `effect-trpc-codegen src/router.ts`, `--watch` for dev, `--check` for CI.
+- CLI: `rpc-effect-codegen src/router.ts`, `--watch` for dev, `--check` for CI.
 - Bundlers: `@rpc-effect/codegen/vite` (also `/rollup`, `/rolldown`, `/webpack`, `/rspack`, `/rsbuild`, `/esbuild`, `/farm`, `/bun`) and `@rpc-effect/codegen/loader` for Next.js Turbopack.
 - Non-schema errors (e.g., `Data.TaggedError`) are intentionally excluded from the generated contract and surface on clients as `RpcDefect`.
 

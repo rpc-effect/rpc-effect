@@ -39,7 +39,7 @@ module server-only (`import 'server-only'`): it holds handlers, database access 
 
 <<< @/snippets/next/app/layout.tsx [app/layout.tsx]
 
-`RpcProvider` renders `QueryClientProvider` and the effect-trpc context. It creates a query client
+`RpcProvider` renders `QueryClientProvider` and the rpc-effect context. It creates a query client
 with `makeQueryClient()` (a new one per request on the server, a singleton in the browser) and a
 client over `httpLink`. A relative `url` resolves against `getBaseUrl()`: `window.location.origin`
 in the browser, `https://$VERCEL_URL` on Vercel, otherwise `http://localhost:$PORT`.
@@ -83,7 +83,7 @@ await getQueryClient().prefetchQuery(rpc.post.byId.queryOptions({ id }));
 ## Server actions
 
 A server action that throws reaches the client as a plain `Error`, without its class, its fields
-and (in production) its message. effect-trpc actions never throw a procedure error: they resolve
+and (in production) its message. rpc-effect actions never throw a procedure error: they resolve
 with the encoded `Exit`, and the client decodes it into class instances.
 
 <<< @/snippets/next/app/actions.ts [app/actions.ts]

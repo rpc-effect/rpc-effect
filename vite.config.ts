@@ -55,7 +55,7 @@ export default defineConfig({
       'typescript/no-namespace': 'off',
       'typescript/no-explicit-any': 'off',
       'import/no-cycle': 'error',
-      // effect-trpc is built on `effect/rpc`, which Effect marks unstable: every import would warn.
+      // rpc-effect is built on `effect/rpc`, which Effect marks unstable: every import would warn.
       'effecttsgo/unstable-api-usage': 'off',
       // Proxy/adapter internals erase rpc types on purpose and restore them at the public API, the
       // same trade-off as `typescript/no-unsafe-type-assertion` (a warning here too).

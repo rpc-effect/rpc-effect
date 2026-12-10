@@ -1,5 +1,5 @@
 /**
- * effect-trpc clients for TanStack Start: in-process on the server, `httpLink` in the browser.
+ * rpc-effect clients for TanStack Start: in-process on the server, `httpLink` in the browser.
  *
  * {@link createServerClient} runs the router's handlers in-process (`localLink`) for loaders and
  * SSR, {@link createBrowserClient} calls the `createStartHandler` route over `httpLink`, and

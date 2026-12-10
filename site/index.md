@@ -1,10 +1,10 @@
 ---
 layout: home
-title: effect-trpc
+title: rpc-effect
 titleTemplate: Typed RPC for Effect v4
 
 hero:
-  name: effect-trpc
+  name: rpc-effect
   text: Typed RPC for Effect v4
   tagline: Procedures declared once with Effect Schema. Typed errors and real class instances from the handler to the Promise client, the Effect client and TanStack Query.
   actions:

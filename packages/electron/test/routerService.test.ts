@@ -60,7 +60,7 @@ describe('Electron with a router service', () => {
         scope,
       ),
     );
-    expect(ipcMain.listenerCount('effect-trpc')).toBe(1);
+    expect(ipcMain.listenerCount('rpc-effect')).toBe(1);
     await Effect.runPromise(
       MainRpcServer.make(AppRouter, { handlers: AppHandlers, ipcMain, channel: 'other' }).pipe(
         Scope.provide(scope),

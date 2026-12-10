@@ -30,7 +30,7 @@ export interface CodegenPluginOptions {
   readonly root?: string | undefined;
 }
 
-const NAME = 'effect-trpc-codegen';
+const NAME = 'rpc-effect-codegen';
 
 /** Whether a changed file can affect the generated modules. */
 const isSource = (id: string): boolean =>
@@ -79,7 +79,7 @@ const isWatching = (ctx: UnpluginBuildContext): boolean => {
  * **Gotchas**
  *
  * - Turbopack does not run unplugins: use `@rpc-effect/codegen/loader` (or
- *   `effect-trpc-codegen --watch`) there.
+ *   `rpc-effect-codegen --watch`) there.
  *
  * **Example** (A plugin for another unplugin target)
  *

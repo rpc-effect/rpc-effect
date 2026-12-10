@@ -1,7 +1,7 @@
 {
   "name": "@rpc-effect/core",
   "version": "0.1.0",
-  "description": "Router and procedure definitions, typed client error model, HttpContext, and Schema JSON codecs for effect-trpc",
+  "description": "Router and procedure definitions, typed client error model, HttpContext, and Schema JSON codecs for rpc-effect",
   "keywords": [
     "effect",
     "rpc",

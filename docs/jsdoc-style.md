@@ -1,6 +1,6 @@
 # JSDoc style (Effect-style, written for AI agents)
 
-effect-trpc documents its public API the way `effect` does (see
+rpc-effect documents its public API the way `effect` does (see
 `node_modules/effect/src/Equivalence.ts` or `src/rpc/RpcClient.ts` for reference). The JSDoc is
 the primary documentation an agent sees on hover, in `.d.mts` files and in `node_modules/**/src`,
 so it must answer: _what is this, when do I reach for it, what will surprise me, and what does
@@ -28,7 +28,7 @@ block, before imports and before any `'use client'` directive:
 ```
 
 The first paragraph is one sentence that says what the module is for. The second explains how it
-fits with the rest of effect-trpc (which package consumes its output, which `effect/rpc` concept
+fits with the rest of rpc-effect (which package consumes its output, which `effect/rpc` concept
 it wraps).
 
 ## Exports
@@ -92,7 +92,7 @@ Rules:
 - **Categories.** Reuse these names: `constructors`, `models`, `guards`, `errors`, `codecs`,
   `combinators`, `getters`, `type-level`, `layers`, `links`, `handlers`, `adapters`, `hooks`,
   `components`, `options`, `hydration`, `testing`, `utils`.
-- **Internal exports.** An export that is public only for other effect-trpc packages gets
+- **Internal exports.** An export that is public only for other rpc-effect packages gets
   `@internal` plus a one-line description. It is exempt from the other rules.
 - **No drift.** Never describe behaviour the code does not have. If you find a mismatch, fix the
   doc and mention it in your report; do not change runtime behaviour while documenting.

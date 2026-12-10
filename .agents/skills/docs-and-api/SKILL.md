@@ -1,6 +1,6 @@
 ---
 name: docs-and-api
-description: Use when adding, renaming, or changing public exports, JSDoc, package READMEs, or documentation site pages and snippets in this effect-trpc repository.
+description: Use when adding, renaming, or changing public exports, JSDoc, package READMEs, or documentation site pages and snippets in this rpc-effect repository.
 ---
 
 # Document public APIs and site guides

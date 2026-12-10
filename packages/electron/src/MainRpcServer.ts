@@ -1,5 +1,5 @@
 /**
- * Serves an effect-trpc router from Electron's main process to its renderers.
+ * Serves an rpc-effect router from Electron's main process to its renderers.
  *
  * `MainRpcServer` listens on `ipcMain` for the `MessagePort`s that `installPreloadBridge`
  * (`@rpc-effect/electron/preload`) forwards, and turns each one into an `effect/rpc` client
@@ -19,7 +19,7 @@ import { defaultChannel } from './types.js';
 import type { IpcMainEventLike, IpcMainLike, IpcMainListener } from './types.js';
 
 /**
- * The request header (`"x-effect-trpc-sender-id"`) carrying the `webContents.id` of the renderer
+ * The request header (`"x-rpc-effect-sender-id"`) carrying the `webContents.id` of the renderer
  * that opened the connection.
  *
  * **When to use**
@@ -54,7 +54,7 @@ import type { IpcMainEventLike, IpcMainLike, IpcMainListener } from './types.js'
  * @category utils
  * @since 0.1.0
  */
-export const senderIdHeader = 'x-effect-trpc-sender-id' as const;
+export const senderIdHeader = 'x-rpc-effect-sender-id' as const;
 
 /**
  * Options of {@link MainRpcServer.make} and {@link MainRpcServer.layer}.
@@ -73,7 +73,7 @@ export const senderIdHeader = 'x-effect-trpc-sender-id' as const;
 export interface MainRpcServerOptions<LOut, LE, LR> extends ServeOptions<LOut, LE, LR> {
   /** Electron's `ipcMain` (or any object with the same `on` / `removeListener`). */
   readonly ipcMain: IpcMainLike;
-  /** The IPC channel the preload bridge posts ports on. Defaults to `"effect-trpc"`. */
+  /** The IPC channel the preload bridge posts ports on. Defaults to `"rpc-effect"`. */
   readonly channel?: string | undefined;
   /**
    * Accepts or rejects a connection, e.g. by checking `event.senderFrame?.url`. Rejected ports
@@ -170,7 +170,7 @@ const makeFromInput = (
  *
  * - `router` is a `Router.make` router or a router service class (`Router.Input`); a service is
  *   normalised with `Router.from` (its `make` runs once per process) and typed as `Router.Of<X>`.
- * - Each accepted port gets the trusted `x-effect-trpc-sender-id` header (`event.sender.id`).
+ * - Each accepted port gets the trusted `x-rpc-effect-sender-id` header (`event.sender.id`).
  * - Handler services not provided by `options.handlers` stay requirements of the effect.
  * - A defect in a handler fails only that call (`RpcDefect` in the renderer).
  *

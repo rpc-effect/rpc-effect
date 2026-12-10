@@ -285,7 +285,7 @@ describe('Handlers.fromProcedures types', () => {
     });
     expectTypeOf<
       keyof Handlers.RequireServable<typeof inferred>
-    >().toEqualTypeOf<"procedure 'post.latest' has no output schema (its output is inferred from the handler): serve the router.gen.ts router that effect-trpc-codegen writes, or add .output(schema)">();
+    >().toEqualTypeOf<"procedure 'post.latest' has no output schema (its output is inferred from the handler): serve the router.gen.ts router that rpc-effect-codegen writes, or add .output(schema)">();
     // @ts-expect-error - "post.latest" returns a Post but has no output schema
     Handlers.fromProcedures(inferred);
     const generated = Router.withSchemas(inferred, { post: { latest: { output: Post } } });

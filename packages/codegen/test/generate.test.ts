@@ -308,7 +308,7 @@ describe('router services whose make is Effect.gen', () => {
           ),
       );
       expect(typeCheck(drifted)).toMatch(
-        /router\.client\.gen\.ts is out of date: run effect-trpc-codegen/,
+        /router\.client\.gen\.ts is out of date: run rpc-effect-codegen/,
       );
     } finally {
       removeDir(drifted);
@@ -416,7 +416,7 @@ describe('drift and errors', () => {
         ),
       );
       expect(typeCheck(drifted)).toMatch(
-        /router\.client\.gen\.ts is out of date: run effect-trpc-codegen/,
+        /router\.client\.gen\.ts is out of date: run rpc-effect-codegen/,
       );
     } finally {
       removeDir(drifted);

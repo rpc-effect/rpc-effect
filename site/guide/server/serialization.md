@@ -19,7 +19,7 @@ JSON messages are framed on the wire. Server and client must use the same one.
   ends, so values arrive all at once.
 - A mismatch is not reported as a configuration error: calls fail with infrastructure errors.
   Set the option in one module that both sides import.
-- A raw `effect/rpc` client talking to an effect-trpc server needs `RpcSerialization.layerNdjson`.
+- A raw `effect/rpc` client talking to an rpc-effect server needs `RpcSerialization.layerNdjson`.
 
 :::
 

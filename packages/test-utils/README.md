@@ -24,7 +24,7 @@ normalised with `Router.from`.
 
 **Use this package when**
 
-- you test an effect-trpc router end to end: real HTTP (`testServerAndClient`), the fetch
+- you test an rpc-effect router end to end: real HTTP (`testServerAndClient`), the fetch
   wire format without a port (`testWebHandler`) or in-process calls (`testCaller`);
 - you want `@effect/vitest` (`effectIt`) and `assertInstance` for values that crossed the wire.
 

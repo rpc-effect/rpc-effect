@@ -214,7 +214,7 @@ function signatureOf(file, decl) {
           if (/^\s*(async\s+)?[<(]/.test(rest)) continue; // an arrow function: keep its head
           const value = stripped.slice(c + 1).trim();
           if (value.endsWith(';') && value.length <= 80) {
-            cut = stripped.length; // a short literal (`'effect-trpc' as const;`): keep it
+            cut = stripped.length; // a short literal (`'rpc-effect' as const;`): keep it
           } else cut = c;
           break;
         }

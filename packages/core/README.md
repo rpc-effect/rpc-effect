@@ -2,7 +2,7 @@
 
 tRPC-style routers and procedures for [Effect](https://effect.website) v4, compiled to a plain
 [`effect/rpc`](https://effect.website) `RpcGroup`. This package holds the shared, transport-free
-pieces of effect-trpc:
+pieces of rpc-effect:
 
 - **Procedure builders** — `query`, `mutation`, `subscription` — that describe a procedure with
   Effect Schemas (payload, success, error) and optional `RpcMiddleware`.

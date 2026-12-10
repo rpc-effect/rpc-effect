@@ -65,13 +65,13 @@ const transportError = (message: string, cause?: unknown): RpcClientError.RpcCli
  * **When to use**
  *
  * Use to build a custom `Link` (e.g. with `Link.fromProtocol`) or a raw `effect/rpc`
- * `RpcClient`. Prefer {@link messagePortLink} for an effect-trpc client.
+ * `RpcClient`. Prefer {@link messagePortLink} for an rpc-effect client.
  *
  * **Details**
  *
  * - With `connectTimeout`, the port is closed and every call fails when no frame (not even the
  *   server's ready frame) arrives in time.
- * - The `RpcClientError`s it produces surface as `RpcTransportError` in effect-trpc clients.
+ * - The `RpcClientError`s it produces surface as `RpcTransportError` in rpc-effect clients.
  *
  * **Example** (A custom link from the protocol)
  *

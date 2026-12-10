@@ -96,7 +96,7 @@ export interface ActionResultTypes<A, E> {
  */
 export type EncodedActionResult<A, E> = EncodedExit & {
   /** Type-level only; never present at runtime. */
-  readonly '~effect-trpc/action'?: ActionResultTypes<A, E> | undefined;
+  readonly '~rpc-effect/action'?: ActionResultTypes<A, E> | undefined;
 };
 
 /**
@@ -225,9 +225,9 @@ export interface ServerActionCaller<R extends Router.Any> {
 
 const getInfo = (router: Router.Any, path: string): ProcedureInfo => {
   const info = router.procedures.get(path);
-  if (info === undefined) throw new Error(`effect-trpc: no procedure at path "${path}"`);
+  if (info === undefined) throw new Error(`rpc-effect: no procedure at path "${path}"`);
   if (info.kind === 'subscription') {
-    throw new Error(`effect-trpc: subscription "${path}" cannot be used as a server action`);
+    throw new Error(`rpc-effect: subscription "${path}" cannot be used as a server action`);
   }
   return info;
 };
@@ -260,7 +260,7 @@ const encodeExit = (
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as above: the exit codec encodes to `EncodedExit`
     return Codecs.encodeExitSync(
       info.rpc,
-      Exit.die(new Error(`effect-trpc: the result of "${info.tag}" could not be encoded`)),
+      Exit.die(new Error(`rpc-effect: the result of "${info.tag}" could not be encoded`)),
     ) as EncodedExit;
   }
 };
@@ -485,7 +485,7 @@ const decodeResult = (
     return {
       ok: false,
       error: new RpcDefect({
-        message: `effect-trpc: malformed server action result for "${path}"`,
+        message: `rpc-effect: malformed server action result for "${path}"`,
         cause,
       }),
     };

@@ -1,5 +1,5 @@
 /**
- * The `effect-trpc-codegen` command: generates the schema modules of routers written without
+ * The `rpc-effect-codegen` command: generates the schema modules of routers written without
  * `.output` / `.error`, once (`--check` to verify they are up to date) or on every change
  * (`--watch`).
  *
@@ -10,7 +10,7 @@ import path from 'node:path';
 import { createGenerator } from './generate.js';
 import type { GenerateResult } from './generate.js';
 
-const USAGE = `Usage: effect-trpc-codegen [--project tsconfig.json] [--watch | --check] <router.ts>...
+const USAGE = `Usage: rpc-effect-codegen [--project tsconfig.json] [--watch | --check] <router.ts>...
 
 Writes <router>.gen.ts (serve it) and <router>.client.gen.ts (give it to clients) next to each
 router module, with the schemas inferred from its handlers.
@@ -57,17 +57,17 @@ const report = (io: CommandIO, result: GenerateResult, check: boolean): boolean 
 };
 
 /**
- * Runs `effect-trpc-codegen` with `argv` (the arguments after the command name) and returns the
+ * Runs `rpc-effect-codegen` with `argv` (the arguments after the command name) and returns the
  * exit code; in `--watch` mode it returns `0` and keeps watching.
  *
  * **When to use**
  *
- * The `effect-trpc-codegen` binary calls it. Call it yourself to embed the command (a custom
+ * The `rpc-effect-codegen` binary calls it. Call it yourself to embed the command (a custom
  * script, a test).
  *
  * **Details**
  *
- * - `effect-trpc-codegen [--project tsconfig.json] <router.ts>...` writes `<router>.gen.ts` and
+ * - `rpc-effect-codegen [--project tsconfig.json] <router.ts>...` writes `<router>.gen.ts` and
  *   `<router>.client.gen.ts` next to each router module; exit code `1` on generator errors.
  * - `--check` writes nothing and exits `1` when a generated module is missing or out of date
  *   (for CI).

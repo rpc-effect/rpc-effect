@@ -3,7 +3,7 @@ name: rpc-effect
 description: Build, configure, debug, or migrate TypeScript apps using `@rpc-effect/*` packages (`core`, `server`, `client`, `tanstack-react-query`, `next`, `start`, `electron`, `codegen`, `test-utils`) with Effect v4. Use whenever defining RPC procedures/routers, serving Effect RPC handlers, calling clients/links, wiring TanStack React Query, setting up SSR hydration, or migrating from tRPC.
 ---
 
-# Using `@rpc-effect/*` (effect-trpc) with Effect v4
+# Using `@rpc-effect/*` with Effect v4
 
 End-to-end typed RPC built directly on Effect v4's `effect/rpc` and `effect/http`.
 
@@ -15,17 +15,17 @@ For full package APIs or guides beyond this skill, fetch the live LLM docs:
 
 ## Pick the package by job
 
-| Job                                                                                                              | Package                                                                  |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Declare procedures, routers, `HttpContext`, codecs, error model                                                  | `@rpc-effect/core`                                                       |
-| Implement handlers (`Handlers.make`), fetch adapter (`toWebHandler`), caller                                     | `@rpc-effect/server` (`/node` for Node HTTP)                             |
-| Typed Promise / Effect client and links (`httpLink`, `httpBatchLink`, `wsLink`, `splitLink`, `localLink`)        | `@rpc-effect/client`                                                     |
-| React hooks & TanStack Query options (`createRpcContext`, `createRpcOptionsProxy`, `useSubscription`, hydration) | `@rpc-effect/tanstack-react-query`                                       |
-| Next.js App Router route handler, RSC prefetch, server actions                                                   | `@rpc-effect/next`                                                       |
-| TanStack Start server route, isomorphic client, loader helpers                                                   | `@rpc-effect/start`                                                      |
-| Electron main-process server, preload bridge, renderer link                                                      | `@rpc-effect/electron` (`/main`, `/preload`, `/renderer`)                |
-| Schema inference from handler types (no `.output` / `.error`)                                                    | `@rpc-effect/codegen` (CLI `effect-trpc-codegen`, `/vite`, `/loader`, …) |
-| Real-server & caller test harnesses                                                                              | `@rpc-effect/test-utils`                                                 |
+| Job                                                                                                              | Package                                                                 |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Declare procedures, routers, `HttpContext`, codecs, error model                                                  | `@rpc-effect/core`                                                      |
+| Implement handlers (`Handlers.make`), fetch adapter (`toWebHandler`), caller                                     | `@rpc-effect/server` (`/node` for Node HTTP)                            |
+| Typed Promise / Effect client and links (`httpLink`, `httpBatchLink`, `wsLink`, `splitLink`, `localLink`)        | `@rpc-effect/client`                                                    |
+| React hooks & TanStack Query options (`createRpcContext`, `createRpcOptionsProxy`, `useSubscription`, hydration) | `@rpc-effect/tanstack-react-query`                                      |
+| Next.js App Router route handler, RSC prefetch, server actions                                                   | `@rpc-effect/next`                                                      |
+| TanStack Start server route, isomorphic client, loader helpers                                                   | `@rpc-effect/start`                                                     |
+| Electron main-process server, preload bridge, renderer link                                                      | `@rpc-effect/electron` (`/main`, `/preload`, `/renderer`)               |
+| Schema inference from handler types (no `.output` / `.error`)                                                    | `@rpc-effect/codegen` (CLI `rpc-effect-codegen`, `/vite`, `/loader`, …) |
+| Real-server & caller test harnesses                                                                              | `@rpc-effect/test-utils`                                                |
 
 When wiring Next.js, TanStack Start, Electron, `@rpc-effect/codegen`, or `@rpc-effect/test-utils`, read [`references/frameworks-and-codegen.md`](references/frameworks-and-codegen.md).
 

@@ -1,7 +1,7 @@
 # The error model
 
 A call can fail for two kinds of reasons: the handler failed with an error you declared, or the
-infrastructure failed. effect-trpc keeps them apart. A client call for a procedure with error type
+infrastructure failed. rpc-effect keeps them apart. A client call for a procedure with error type
 `E` fails with exactly:
 
 ```ts
@@ -69,11 +69,11 @@ over a defect, and a defect over interruption. `exitToClientError(exit)` returns
 ::: warning Gotchas
 
 - Narrow on `_tag`, not `instanceof`, when the value may have crossed a JSON boundary you did not
-  decode with a codec. Through effect-trpc's own boundaries (links, hydration, server actions) both
+  decode with a codec. Through rpc-effect's own boundaries (links, hydration, server actions) both
   work.
 - A handler that throws, or fails with an error that is not in its schema, is a defect:
   `RpcDefect` on the client. Declare the errors clients should handle.
-- Servers must run with `disableFatalDefects: true` (the effect-trpc adapters set it). Otherwise
+- Servers must run with `disableFatalDefects: true` (the rpc-effect adapters set it). Otherwise
   one defect closes the connection and every in-flight call fails.
 
 :::

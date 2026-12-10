@@ -265,7 +265,7 @@ const createNextRpcClientFromInput = (
  *
  * - `router` is a `Router.make` router or a router service class (`Router.Input`); a service is
  *   normalised with `Router.from` (its `make` runs once per process) and typed as `Router.Of<X>`.
- * - `RpcProvider` renders `QueryClientProvider` plus the effect-trpc context. It takes the query
+ * - `RpcProvider` renders `QueryClientProvider` plus the rpc-effect context. It takes the query
  *   client from its `queryClient` prop, else from `getQueryClient()`, and creates one
  *   `httpLink` client per provider instance (it does not dispose it on unmount).
  * - `url` defaults to `"/api/rpc"` and is resolved against `getBaseUrl()` when the client is

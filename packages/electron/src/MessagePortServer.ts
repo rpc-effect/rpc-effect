@@ -141,7 +141,7 @@ const withTrustedHeaders = (
  * **When to use**
  *
  * Use when you need full control over the `RpcServer` (your own `RpcGroup`, options or layer
- * wiring). Prefer {@link serve} to serve an effect-trpc router.
+ * wiring). Prefer {@link serve} to serve an rpc-effect router.
  *
  * **Details**
  *

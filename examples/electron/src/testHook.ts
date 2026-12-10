@@ -4,7 +4,7 @@
  * own `testing.reset` procedure in process (which enforces the same `EXAMPLES_TEST` guard), so a
  * suite can reset the data without a window.
  */
-export const testHookKey = 'effect-trpc-examples/electron/test-hook';
+export const testHookKey = 'rpc-effect-examples/electron/test-hook';
 
 /** What the hook offers. */
 export interface TestHook {

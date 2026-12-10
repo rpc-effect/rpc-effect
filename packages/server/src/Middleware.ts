@@ -1,7 +1,7 @@
 /**
  * Re-exports `effect/rpc`'s `RpcMiddleware` module as `Middleware`, plus `Middleware.make`.
  *
- * Middleware is how effect-trpc does auth and request context: a middleware is a service class
+ * Middleware is how rpc-effect does auth and request context: a middleware is a service class
  * attached to procedures (`query(...).middleware(Auth)`) or routers (`router.middleware(Auth)`)
  * in `@rpc-effect/core`; its server implementation is a `Layer` merged with the handler layer
  * from `Handlers.make`.

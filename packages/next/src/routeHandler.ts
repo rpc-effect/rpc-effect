@@ -1,5 +1,5 @@
 /**
- * Serves an effect-trpc router from a Next.js App Router route handler (`route.ts`).
+ * Serves an rpc-effect router from a Next.js App Router route handler (`route.ts`).
  *
  * {@link createRouteHandler} wraps `@rpc-effect/server`'s `toWebHandler` (an `effect/rpc` HTTP
  * server) in the `GET` / `POST` exports Next expects. Browser clients created with
@@ -68,7 +68,7 @@ export type NextRouteHandlerFn = (request: Request) => Promise<Response>;
  * @since 0.1.0
  */
 export interface RouteHandler {
-  /** Answers `405 Method Not Allowed`: effect-trpc calls are always `POST`s. */
+  /** Answers `405 Method Not Allowed`: rpc-effect calls are always `POST`s. */
   readonly GET: NextRouteHandlerFn;
   /** Serves the rpc endpoint. */
   readonly POST: NextRouteHandlerFn;
@@ -98,14 +98,14 @@ const trimMountPath = (path: `/${string}`): `/${string}` =>
 const isAtOrBelow = (pathname: string, prefix: string): boolean =>
   pathname === prefix || pathname.startsWith(prefix === '/' ? prefix : `${prefix}/`);
 
-/** effect-trpc clients only send `POST`s. */
+/** rpc-effect clients only send `POST`s. */
 const methodNotAllowed: NextRouteHandlerFn = (request) =>
   Promise.resolve(
     json(
       405,
       {
         _tag: 'MethodNotAllowed',
-        message: `effect-trpc endpoints only accept POST requests (got ${request.method})`,
+        message: `rpc-effect endpoints only accept POST requests (got ${request.method})`,
       },
       { allow: 'POST' },
     ),
@@ -131,7 +131,7 @@ const createRouteHandlerFor = <R extends Router.Any, LE = never>(
     if (!prefixes.some((prefix) => isAtOrBelow(pathname, prefix))) {
       return json(404, {
         _tag: 'NotFound',
-        message: `No effect-trpc endpoint at ${url.pathname} (expected ${prefixes.join(' or ')})`,
+        message: `No rpc-effect endpoint at ${url.pathname} (expected ${prefixes.join(' or ')})`,
       });
     }
     url.pathname = path;
@@ -188,7 +188,7 @@ const createRouteHandlerFromInput = (
  *   tries again.
  * - Requests at or below `basePath + path` (or `path`) are rewritten to `path`, so a catch-all
  *   segment or a trailing slash does not matter. Other paths get a `404` JSON body.
- * - effect-trpc clients send every call, subscriptions included (NDJSON stream), as a `POST`;
+ * - rpc-effect clients send every call, subscriptions included (NDJSON stream), as a `POST`;
  *   `GET` always answers `405` with `Allow: POST`.
  * - Typed failures and defects are encoded into the response `Exit`, exactly like
  *   `toWebHandler`; the client decodes them to `ClientError<E>`

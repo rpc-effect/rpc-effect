@@ -101,7 +101,7 @@ const handlers = server.Handlers.make(router, {
   const { handler, dispose } = await server.toWebHandler(router, { handlers, path: '/rpc' });
   try {
     const link = client.httpLink({
-      url: 'http://effect-trpc.local/rpc',
+      url: 'http://rpc-effect.local/rpc',
       fetch: (input, init) => handler(new Request(input, init)),
     });
     const c = client.createClient(router, { link });

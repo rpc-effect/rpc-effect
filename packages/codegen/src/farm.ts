@@ -26,16 +26,16 @@ import { unplugin } from './unplugin.js';
  *
  * ```ts
  * // farm.config.ts
- * import { effectTrpcCodegen } from '@rpc-effect/codegen/farm';
+ * import { rpcEffectCodegen } from '@rpc-effect/codegen/farm';
  *
  * export default {
- *   plugins: [effectTrpcCodegen({ routers: ['src/router.ts'] })],
+ *   plugins: [rpcEffectCodegen({ routers: ['src/router.ts'] })],
  * };
  * ```
  *
  * @category constructors
  * @since 0.1.0
  */
-export const effectTrpcCodegen = unplugin.farm;
+export const rpcEffectCodegen = unplugin.farm;
 
 export type { CodegenPluginOptions } from './unplugin.js';

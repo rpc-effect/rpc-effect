@@ -115,7 +115,7 @@ describe('Handlers.make types', () => {
     });
     expectTypeOf<
       keyof Handlers.RequireOutputSchemas<typeof inferred>
-    >().toEqualTypeOf<"procedure 'user' has no output schema (its output is inferred from the handler): serve the router.gen.ts router that effect-trpc-codegen writes, or add .output(schema)">();
+    >().toEqualTypeOf<"procedure 'user' has no output schema (its output is inferred from the handler): serve the router.gen.ts router that rpc-effect-codegen writes, or add .output(schema)">();
     // @ts-expect-error - "user" returns a User but has no output schema
     Handlers.make(inferred, { ping: () => Effect.void, user: () => Effect.succeed(ada()) });
     // @ts-expect-error - the same for the tag-keyed form

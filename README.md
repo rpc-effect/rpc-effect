@@ -1,4 +1,4 @@
-# effect-trpc
+# rpc-effect
 
 A tRPC-style, end-to-end type-safe RPC layer for [Effect](https://effect.website) v4, with a
 first-class bridge to [TanStack React Query](https://tanstack.com/query) and adapters for Next.js,
@@ -29,17 +29,17 @@ type-checked **Example**, `@category`, `@since`): hover it, or read it in `packa
 
 **Pick the package by job**
 
-| You need to…                                              | Use                                                        |
-| --------------------------------------------------------- | ---------------------------------------------------------- |
-| Declare procedures and a router (shared by server+client) | `@rpc-effect/core`                                         |
-| Implement handlers and serve them (Node, fetch, caller)   | `@rpc-effect/server` (`/node` for a Node listener)         |
-| Call procedures from TS (Promise or Effect)               | `@rpc-effect/client`                                       |
-| Use procedures in React with TanStack Query               | `@rpc-effect/tanstack-react-query`                         |
-| Wire it into Next.js App Router / RSC / server actions    | `@rpc-effect/next`                                         |
-| Wire it into TanStack Start (server route + loaders)      | `@rpc-effect/start`                                        |
-| Run the server in Electron main, call it from a renderer  | `@rpc-effect/electron` (`/main`, `/preload`, `/renderer`)  |
-| Write tests against a real server                         | `@rpc-effect/test-utils`                                   |
-| Generate schemas from handler types (no `.output`)        | `@rpc-effect/codegen` (CLI `effect-trpc-codegen`, `/vite`) |
+| You need to…                                              | Use                                                       |
+| --------------------------------------------------------- | --------------------------------------------------------- |
+| Declare procedures and a router (shared by server+client) | `@rpc-effect/core`                                        |
+| Implement handlers and serve them (Node, fetch, caller)   | `@rpc-effect/server` (`/node` for a Node listener)        |
+| Call procedures from TS (Promise or Effect)               | `@rpc-effect/client`                                      |
+| Use procedures in React with TanStack Query               | `@rpc-effect/tanstack-react-query`                        |
+| Wire it into Next.js App Router / RSC / server actions    | `@rpc-effect/next`                                        |
+| Wire it into TanStack Start (server route + loaders)      | `@rpc-effect/start`                                       |
+| Run the server in Electron main, call it from a renderer  | `@rpc-effect/electron` (`/main`, `/preload`, `/renderer`) |
+| Write tests against a real server                         | `@rpc-effect/test-utils`                                  |
+| Generate schemas from handler types (no `.output`)        | `@rpc-effect/codegen` (CLI `rpc-effect-codegen`, `/vite`) |
 
 **Golden path:** `Router.make({...})` in a shared module (core) → `Handlers.make(router, {...})` and
 `toWebHandler` / `serve` (server) → `createClient(router, { link: httpLink({ url }) })` (client) →
@@ -62,7 +62,7 @@ framework adapter for your app.
 or point your agent at <https://rpc-effect.vercel.app/llms.txt>.
 
 **Before you hand work back (contributors):** use the repository-local
-[verification skill](.agents/skills/verify-effect-trpc/SKILL.md) to select checks and the
+[verification skill](.agents/skills/verify-rpc-effect/SKILL.md) to select checks and the
 [docs-and-api skill](.agents/skills/docs-and-api/SKILL.md) when changing public exports or guides.
 New or changed exports follow [`docs/jsdoc-style.md`](docs/jsdoc-style.md).
 

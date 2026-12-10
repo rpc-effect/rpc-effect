@@ -1,5 +1,5 @@
 /**
- * Typed effect-trpc RPC between Electron's main process and its renderers, over one
+ * Typed rpc-effect RPC between Electron's main process and its renderers, over one
  * `MessagePort` per renderer client.
  *
  * This root entry re-exports everything for tests and tooling. Apps should import the

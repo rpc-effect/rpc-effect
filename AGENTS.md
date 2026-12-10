@@ -1,4 +1,4 @@
-# Agent guide for effect-trpc
+# Agent guide for rpc-effect
 
 This monorepo is a tRPC-style typed RPC layer for Effect v4 plus a TanStack React Query bridge and
 framework adapters. Read `README.md` for bootstrap and the package map, then the `## For AI agents`
@@ -6,7 +6,7 @@ section of each package you touch. For a task with an approved design or plan in
 `docs/superpowers/`, read the relevant document; keep shared contracts in tracked files.
 
 Before choosing tests or handing back code changes, read
-[the verification skill](.agents/skills/verify-effect-trpc/SKILL.md). When changing public exports,
+[the verification skill](.agents/skills/verify-rpc-effect/SKILL.md). When changing public exports,
 JSDoc, READMEs, or site guides, also read [the docs-and-api skill](.agents/skills/docs-and-api/SKILL.md).
 
 ## Toolchain (Vite+, tsgo, Oxlint)

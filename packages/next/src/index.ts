@@ -1,5 +1,5 @@
 /**
- * Next.js App Router integration for effect-trpc: route handler, React Server Components +
+ * Next.js App Router integration for rpc-effect: route handler, React Server Components +
  * TanStack Query helpers, server actions with typed errors, and the client provider.
  *
  * Server-only entry points: `createRouteHandler` (`app/api/rpc/[[...rpc]]/route.ts`),

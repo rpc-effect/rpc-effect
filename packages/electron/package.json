@@ -1,7 +1,7 @@
 {
   "name": "@rpc-effect/electron",
   "version": "0.1.0",
-  "description": "Electron main-process RPC server, preload bridge, and renderer MessagePort link for effect-trpc",
+  "description": "Electron main-process RPC server, preload bridge, and renderer MessagePort link for rpc-effect",
   "keywords": [
     "effect",
     "electron",

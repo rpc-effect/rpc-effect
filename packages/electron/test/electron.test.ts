@@ -139,7 +139,7 @@ describe('renderer link → preload bridge → main-process server', () => {
     await within(started.probe.started);
     expect(openPorts()).toBeGreaterThan(baseline);
     await started.server.dispose();
-    expect(started.ipcMain.listenerCount('effect-trpc')).toBe(0);
+    expect(started.ipcMain.listenerCount('rpc-effect')).toBe(0);
     expect(await within(pending)).toBeInstanceOf(RpcTransportError);
     expect(started.probe.state.interrupted).toBe(1);
     await started.dispose();
@@ -164,7 +164,7 @@ describe('renderer link → preload bridge → main-process server', () => {
     const { client } = app.renderer(7);
     await expect(client.whoami()).resolves.toBe(7);
     // ports on another channel are ignored by the main process
-    expect(app.ipcMain.listenerCount('effect-trpc')).toBe(0);
+    expect(app.ipcMain.listenerCount('rpc-effect')).toBe(0);
     expect(app.ipcMain.listenerCount('app-rpc')).toBe(1);
 
     // The main process closes every port it rejects; the renderer side sees `close`.

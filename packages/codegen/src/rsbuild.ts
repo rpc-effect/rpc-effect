@@ -26,16 +26,16 @@ import { unplugin } from './unplugin.js';
  *
  * ```ts
  * // rsbuild.config.ts
- * import { effectTrpcCodegen } from '@rpc-effect/codegen/rsbuild';
+ * import { rpcEffectCodegen } from '@rpc-effect/codegen/rsbuild';
  *
  * export default {
- *   plugins: [effectTrpcCodegen({ routers: ['src/router.ts'] })],
+ *   plugins: [rpcEffectCodegen({ routers: ['src/router.ts'] })],
  * };
  * ```
  *
  * @category constructors
  * @since 0.1.0
  */
-export const effectTrpcCodegen = unplugin.rsbuild;
+export const rpcEffectCodegen = unplugin.rsbuild;
 
 export type { CodegenPluginOptions } from './unplugin.js';

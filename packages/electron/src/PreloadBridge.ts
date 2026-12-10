@@ -21,7 +21,7 @@ export interface PreloadBridgeOptions<Port = PortLike> {
   readonly ipcRenderer: IpcRendererLike<Port>;
   /** The window to listen on. Defaults to `globalThis.window`. */
   readonly window?: WindowLike<Port> | undefined;
-  /** The IPC channel (must match `MainRpcServer` and `rendererLink`). Defaults to `"effect-trpc"`. */
+  /** The IPC channel (must match `MainRpcServer` and `rendererLink`). Defaults to `"rpc-effect"`. */
   readonly channel?: string | undefined;
 }
 
@@ -57,7 +57,7 @@ const isConnectMessage = (data: unknown, channel: string): data is ConnectMessag
  *
  * **Details**
  *
- * - Forwards a message only when its `type` is `"effect-trpc/connect"`, its `channel` matches
+ * - Forwards a message only when its `type` is `"rpc-effect/connect"`, its `channel` matches
  *   and it carries exactly one port. Everything else is ignored.
  * - The listener stays installed until the returned function is called, so every client the
  *   page creates is forwarded. A page reload re-runs the preload script, which installs a fresh

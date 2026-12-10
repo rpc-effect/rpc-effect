@@ -86,8 +86,8 @@ describe('dehydrate', () => {
     });
     // unknown keys pass through unchanged
     expect(keyOf(state, 'todos')?.state.data).toBe(todos);
-    expect(keyOf(state, 'todos')).not.toHaveProperty('effectTrpc');
-    expect(keyOf(state, 'byId')).toHaveProperty('effectTrpc', { type: 'query' });
+    expect(keyOf(state, 'todos')).not.toHaveProperty('rpcEffect');
+    expect(keyOf(state, 'byId')).toHaveProperty('rpcEffect', { type: 'query' });
   });
 
   test('dehydrateErrors: false leaves failed queries out', async () => {

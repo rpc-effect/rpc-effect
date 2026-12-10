@@ -1,7 +1,7 @@
 {
   "name": "@rpc-effect/codegen",
   "version": "0.1.0",
-  "description": "Schema code generator, CLI, and bundler plugins for effect-trpc routers",
+  "description": "Schema code generator, CLI, and bundler plugins for rpc-effect routers",
   "keywords": [
     "cli",
     "codegen",
@@ -22,7 +22,7 @@
     "directory": "packages/codegen"
   },
   "bin": {
-    "effect-trpc-codegen": "./dist/cli.mjs"
+    "rpc-effect-codegen": "./dist/cli.mjs"
   },
   "files": [
     "dist"

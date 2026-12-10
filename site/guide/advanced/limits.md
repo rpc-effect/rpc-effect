@@ -1,6 +1,6 @@
 # Known limits
 
-What effect-trpc does not do (yet), and what to do instead.
+What rpc-effect does not do (yet), and what to do instead.
 
 | Limit                                                               | Instead                                                              |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------- |

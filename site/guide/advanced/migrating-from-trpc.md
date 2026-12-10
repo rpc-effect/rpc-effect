@@ -6,7 +6,7 @@ errors and context work (typed errors and services instead of `TRPCError` and `c
 
 ## Concepts
 
-| tRPC                                         | effect-trpc                                                                    |
+| tRPC                                         | rpc-effect                                                                     |
 | -------------------------------------------- | ------------------------------------------------------------------------------ |
 | `initTRPC.create()`, `t.procedure`           | `query`, `mutation`, `subscription` from `@rpc-effect/core`                    |
 | `.input(zod)`                                | `payload: { … }` or a schema                                                   |

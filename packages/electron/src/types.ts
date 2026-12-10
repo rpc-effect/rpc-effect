@@ -11,7 +11,7 @@
  */
 
 /**
- * The default IPC channel (`"effect-trpc"`) on which the preload bridge hands a renderer's
+ * The default IPC channel (`"rpc-effect"`) on which the preload bridge hands a renderer's
  * `MessagePort` to the main process.
  *
  * **When to use**
@@ -45,10 +45,10 @@
  * @category utils
  * @since 0.1.0
  */
-export const defaultChannel = 'effect-trpc' as const;
+export const defaultChannel = 'rpc-effect' as const;
 
 /**
- * The `type` (`"effect-trpc/connect"`) of the handshake message the renderer posts to its own
+ * The `type` (`"rpc-effect/connect"`) of the handshake message the renderer posts to its own
  * window, and of the IPC message the preload bridge sends to the main process.
  *
  * **When to use**
@@ -87,7 +87,7 @@ export const defaultChannel = 'effect-trpc' as const;
  * @category utils
  * @since 0.1.0
  */
-export const connectMessageType = 'effect-trpc/connect' as const;
+export const connectMessageType = 'rpc-effect/connect' as const;
 
 /**
  * A protocol frame: a string for JSON serializations, bytes for binary ones.

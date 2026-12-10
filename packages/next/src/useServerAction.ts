@@ -1,5 +1,5 @@
 /**
- * A React hook that calls an effect-trpc server action from a client component (tRPC's
+ * A React hook that calls an rpc-effect server action from a client component (tRPC's
  * `useAction`).
  *
  * Actions created with `createServerActionCaller` resolve with an encoded `Exit`;
