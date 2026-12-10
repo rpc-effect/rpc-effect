@@ -1,5 +1,9 @@
 # Routers as Effect Services Implementation Plan
 
+> **Status:** implemented (`Procedure`, `Router.fromService`, `Handlers.fromService` /
+> `fromProcedures`, commits `581a6a6`–`ae9359f`, merged in PR #6). The checkboxes below were not
+> ticked; the plan is kept as a record.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
 > (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use
 > checkbox (`- [ ]`) syntax for tracking.

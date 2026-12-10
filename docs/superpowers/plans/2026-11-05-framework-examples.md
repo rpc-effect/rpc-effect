@@ -1,5 +1,9 @@
 # Framework Examples Implementation Plan
 
+> **Status:** implemented (`examples/next`, `examples/start`, `examples/electron`, commits
+> `e88da90`–`3f4b63e`, merged with PR #6). The checkboxes below were not ticked; the plan is kept as
+> a record.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
 > (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use
 > checkbox (`- [ ]`) syntax for tracking.

@@ -11,7 +11,8 @@ pieces:
   once with `Procedure` (schemas + handler), as an Effect service or a plain router: the layer is
   built from the procedures' own handlers, with every requirement inferred.
 - **`toWebHandler(router, { handlers })`** — a fetch handler (`Request → Response`) for Next.js,
-  TanStack Start, Bun, Deno, Cloudflare, Hono, ...
+  TanStack Start and other fetch-compatible runtimes (tested on Node; Bun, Deno, Cloudflare Workers
+  and Hono are expected to work but are not covered by CI).
 - **`layerHttp(router, { handlers })`** — the same endpoint as an Effect `HttpRouter` layer, to
   compose into an existing Effect HTTP app.
 - **`createCaller(router, { handlers })`** — an in-process typed caller (tRPC's `createCaller`):
@@ -71,7 +72,9 @@ export const appRouter = Router.make({
   post: { byId: query({ payload: { id: Schema.Number }, success: Post, error: PostNotFound }) },
 });
 
-// 2. Handlers: a nested record mirroring the router. Merge middleware layers in with Layer.mergeAll.
+// 2. Handlers: a nested record mirroring the router. Handlers.make is the default constructor
+//    (fromService / fromProcedures for Procedure routers, flat for tag-keyed records, of to type a
+//    record built in an Effect). Merge middleware layers in with Layer.mergeAll.
 const HandlersLive = Handlers.make(appRouter, {
   post: {
     byId: ({ id }) =>
