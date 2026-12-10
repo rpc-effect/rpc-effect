@@ -1,6 +1,6 @@
 {
   "name": "@rpc-effect/server",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Effect v4 RPC handler layers, HTTP/fetch and Node adapters, middleware, and in-process caller for rpc-effect",
   "keywords": [
     "effect",

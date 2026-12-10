@@ -1,5 +1,27 @@
 # @rpc-effect/core
 
+## 1.0.0
+
+### Major Changes
+
+- [#98](https://github.com/rpc-effect/rpc-effect/pull/98) [`c081595`](https://github.com/rpc-effect/rpc-effect/commit/c0815951c8fd83b1aaeb8bff94390c935f7de87d) Thanks [@rajzik](https://github.com/rajzik)! - First stable release: the public API now follows semver, so breaking changes wait for the next major. Every package now declares Node.js 22.19 or later in `engines` (was 22.18), the minimum of `@effect/platform-node` 4.2, so `npm install --engine-strict` on the declared floor succeeds.
+
+### Minor Changes
+
+- [#97](https://github.com/rpc-effect/rpc-effect/pull/97) [`a3ff9a4`](https://github.com/rpc-effect/rpc-effect/commit/a3ff9a445437fcf9fa041436e7e9efd0bf753c6d) Thanks [@rajzik](https://github.com/rajzik)! - Add opt-in `maxBodySize` and `maxBatchSize` options to every HTTP adapter (answered `413` before any handler runs) and a wire protocol version check: clients send `x-rpc-effect-protocol` (`PROTOCOL_VERSION`), servers and the Electron main process refuse another version, and `RpcTransportError` now carries `status` and `reason` (`"PayloadTooLarge"` or `"ProtocolVersionMismatch"`). Cross-origin deployments must allow the `x-rpc-effect-protocol` header in `Access-Control-Allow-Headers`.
+
+- [#97](https://github.com/rpc-effect/rpc-effect/pull/97) [`a3ff9a4`](https://github.com/rpc-effect/rpc-effect/commit/a3ff9a445437fcf9fa041436e7e9efd0bf753c6d) Thanks [@rajzik](https://github.com/rajzik)! - `effect` is now a peer dependency (`^4.2.1`) of every package except `@rpc-effect/codegen`, so your app installs it once and all packages share one Effect instance; add `effect` to your dependencies if you relied on it arriving transitively. `@rpc-effect/test-utils` also peers on `@effect/platform-node` and `@effect/vitest` (`^4.2.1`), the optional `@effect/platform-node` peer of `@rpc-effect/server` rises from `^4.0.1` to `^4.2.1`, `@rpc-effect/codegen` narrows its `typescript` peer to `>=7.0.2 <7.1.0` because it uses the unstable TypeScript 7 API, and every package now ships its MIT `LICENSE` and declares `"license": "MIT"`.
+
+- [#92](https://github.com/rpc-effect/rpc-effect/pull/92) [`c83886a`](https://github.com/rpc-effect/rpc-effect/commit/c83886a2418430a2cc3caaee574638948d563882) Thanks [@rajzik](https://github.com/rajzik)! - Serving a `Procedure` router whose inferred outputs have no schema yet is now a compile error at `Handlers.make`, `flat`, `fromService` and `fromProcedures`, naming each path (`procedure 'byId' has no output schema …`). Serve the `router.gen.ts` router that `rpc-effect-codegen` writes, or add `.output(schema)`.
+
+- [#92](https://github.com/rpc-effect/rpc-effect/pull/92) [`c83886a`](https://github.com/rpc-effect/rpc-effect/commit/c83886a2418430a2cc3caaee574638948d563882) Thanks [@rajzik](https://github.com/rajzik)! - A `router.gen.ts` written before its handler changed now fails to compile when the handler returns something its `output` schema rejects, or fails with a literal `_tag` that its `error` schema, its middleware and its new `defects` list do not cover. The failure check applies to entries that list `defects`, which the generator now writes, so regenerate committed `router.gen.ts` files.
+
+### Patch Changes
+
+- [#98](https://github.com/rpc-effect/rpc-effect/pull/98) [`c081595`](https://github.com/rpc-effect/rpc-effect/commit/c0815951c8fd83b1aaeb8bff94390c935f7de87d) Thanks [@rajzik](https://github.com/rajzik)! - The docs now tell cross-origin deployments to list `x-rpc-effect-protocol` in `Access-Control-Expose-Headers` as well, without which a version mismatch reaches the browser client as a `400` with no `reason`, and say that a Next.js app on TypeScript 7 needs Next.js 16.2 or newer.
+
+- [#97](https://github.com/rpc-effect/rpc-effect/pull/97) [`a3ff9a4`](https://github.com/rpc-effect/rpc-effect/commit/a3ff9a445437fcf9fa041436e7e9efd0bf753c6d) Thanks [@rajzik](https://github.com/rajzik)! - Rename the project from `effect-trpc` to `rpc-effect` everywhere it is visible. The codegen CLI is now `rpc-effect-codegen` (replace `effect-trpc-codegen` in your scripts; there is no alias), the bundler plugins export `rpcEffectCodegen` and the loader `rpcEffectCodegenLoader`, and generated modules name `rpc-effect-codegen` in their header. Electron uses the default channel `"rpc-effect"`, the handshake `"rpc-effect/connect"` and the header `x-rpc-effect-sender-id` (upgrade main, preload and renderer together), the Next.js server-action type marker is `'~rpc-effect/action'`, Schema-encoded dehydrated queries carry a `rpcEffect` marker instead of `effectTrpc` (dehydrate and hydrate with the same version), and error messages, JSDoc and package descriptions say `rpc-effect`.
+
 ## 0.1.0
 
 ### Minor Changes

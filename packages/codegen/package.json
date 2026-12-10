@@ -1,6 +1,6 @@
 {
   "name": "@rpc-effect/codegen",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Schema code generator, CLI, and bundler plugins for rpc-effect routers",
   "keywords": [
     "cli",
