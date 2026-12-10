@@ -5,6 +5,8 @@
   extends: ['config:recommended', ':semanticCommits'],
   schedule: ['before 6am on monday'],
   timezone: 'Etc/UTC',
+  // Same scope as Dependabot had: Node (.nvmrc) and other managers stay manual.
+  enabledManagers: ['github-actions', 'npm'],
   prConcurrentLimit: 10,
   // Bump the ranges in the pnpm catalog (and package.json), not just the lockfile.
   rangeStrategy: 'bump',
