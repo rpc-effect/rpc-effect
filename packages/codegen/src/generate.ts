@@ -1791,8 +1791,11 @@ export const createGenerator = (options: GenerateOptions): Generator => {
         if (changed && options.write !== false) writeFileSync(target, content);
       }
     }
+    // TypeScript reports `/`-separated names on every platform: resolve to native paths so the
+    // `node_modules` filter and the bundlers' watch lists work on Windows too.
     const inputs = project.program
       .getSourceFileNames()
+      .map((name) => path.resolve(name))
       .filter(
         (name) =>
           !name.includes(`${path.sep}node_modules${path.sep}`) &&
