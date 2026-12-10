@@ -64,6 +64,9 @@ hydration that keeps `Schema.Class` / `TaggedError` instances.
 - `createStartHandler` requires `handlers`; `path` (default `"/api/rpc"`) is the route path
   without the `$` splat; `serialization` (default `"ndjson"`) must match the client.
 - Non-`POST` requests get `405` (`Allow: POST`); other paths `404`; after `dispose()` `503`.
+- `createStartHandler` takes every `toWebHandler` option, including `maxBodySize` (bytes) and
+  `maxBatchSize` (calls per request): unlimited unless set, `413` over them, no handler runs. The
+  protocol version check of `@rpc-effect/server` applies (`400` for another version).
 - Typed failures and defects are encoded in the response `Exit` with status `200`.
 - `rpc(queryClient)` is memoized per `QueryClient`; `RpcProvider` needs `client` and
   `queryClient` props (and `keyPrefix` with the `{ keyPrefix: true }` flag).

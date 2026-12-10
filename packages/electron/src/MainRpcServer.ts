@@ -118,6 +118,15 @@ type MainRequirements<R extends Router.Any, LOut, LR> =
   | Exclude<Handlers.Requirements<R>, LOut>;
 
 /** `make` for a router. */
+/** The `protocolVersion` of a connect message (hand-written preloads may not forward it). */
+const protocolVersionOf = (message: unknown): string | number | undefined =>
+  typeof message === 'object' &&
+  message !== null &&
+  'protocolVersion' in message &&
+  (typeof message.protocolVersion === 'number' || typeof message.protocolVersion === 'string')
+    ? message.protocolVersion
+    : undefined;
+
 const makeFor = <R extends Router.Any, LOut = never, LE = never, LR = never>(
   router: R,
   options: MainRpcServerOptions<LOut, LE, LR>,
@@ -128,7 +137,7 @@ const makeFor = <R extends Router.Any, LOut = never, LE = never, LR = never>(
     const server = yield* MessagePortServer.serve(router, options);
     const context = yield* Effect.context();
     const runFork = Effect.runForkWith(context);
-    const listener: IpcMainListener = (event) => {
+    const listener: IpcMainListener = (event, message: unknown) => {
       const ports = event.ports;
       const port = ports[0];
       if (port === undefined) return;
@@ -140,6 +149,7 @@ const makeFor = <R extends Router.Any, LOut = never, LE = never, LR = never>(
       runFork(
         server.attach(port, {
           headers: { [senderIdHeader]: senderId === undefined ? undefined : String(senderId) },
+          protocolVersion: protocolVersionOf(message),
         }),
       );
     };
@@ -326,6 +336,10 @@ const runFromInput = (
  * - `dispose()` removes the `ipcMain` listener, closes every connection (pending renderer calls
  *   reject with `RpcTransportError`, in-flight handlers are interrupted) and releases the
  *   handlers layer.
+ * - A connect message whose `protocolVersion` differs from the server's (`PROTOCOL_VERSION` of
+ *   `@rpc-effect/core`) is refused: the port is closed and the renderer's calls reject with
+ *   `RpcTransportError` (`reason: "ProtocolVersionMismatch"`). A message without a version
+ *   (hand-written preload bridges) is accepted.
  *
  * **Gotchas**
  *

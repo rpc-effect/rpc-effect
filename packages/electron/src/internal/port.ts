@@ -17,6 +17,21 @@ export const closeFrame = '"@rpc-effect/electron/close"';
 /** Frame the server sends when it attaches a port, so the client knows it is connected. */
 export const readyFrame = '"@rpc-effect/electron/ready"';
 
+const refusedFramePrefix = '"@rpc-effect/electron/refused/protocol-version:';
+
+/**
+ * Frame the server sends instead of {@link readyFrame} when it refuses the protocol version of
+ * the client's connect message, right before closing the port. It carries the server's version.
+ */
+export const refusedFrame = (serverVersion: string): string =>
+  `${refusedFramePrefix}${serverVersion}"`;
+
+/** The server version of a {@link refusedFrame}, or `undefined` for any other frame. */
+export const refusedServerVersion = (data: unknown): string | undefined =>
+  typeof data === 'string' && data.startsWith(refusedFramePrefix) && data.endsWith('"')
+    ? data.slice(refusedFramePrefix.length, -1)
+    : undefined;
+
 const isWebPort = (port: AnyPort): port is PortLike =>
   typeof (port as Partial<PortLike>).addEventListener === 'function';
 

@@ -28,13 +28,13 @@ client.
 
 ## Variations
 
-| Need                             | How                                                                                                   |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| cookies instead of bearer tokens | read `headers['cookie']` in the middleware; same-origin `httpLink` sends cookies                      |
-| Next.js RSC and server actions   | forward `headers()` from `next/headers` (see [Next.js](../frameworks/next#rsc))                       |
-| per-tenant data                  | a `Tenant` middleware that provides a `Tenant` service from a header or the user                      |
-| sign every request               | client middleware with `requiredForClient` ([client middleware](../client/middleware))                |
-| Electron                         | `MainRpcServer.senderId(headers)` identifies the window ([Electron](../frameworks/electron#security)) |
+| Need                             | How                                                                                                                                                |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| cookies instead of bearer tokens | read `headers['cookie']` in the middleware; same-origin `httpLink` sends cookies; guard against [CSRF](./security#csrf-with-cookie-authentication) |
+| Next.js RSC and server actions   | forward `headers()` from `next/headers` (see [Next.js](../frameworks/next#rsc))                                                                    |
+| per-tenant data                  | a `Tenant` middleware that provides a `Tenant` service from a header or the user                                                                   |
+| sign every request               | client middleware with `requiredForClient` ([client middleware](../client/middleware))                                                             |
+| Electron                         | `MainRpcServer.senderId(headers)` identifies the window ([Electron](../frameworks/electron#security))                                              |
 
 ::: warning Gotchas
 

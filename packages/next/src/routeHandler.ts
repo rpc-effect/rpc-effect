@@ -13,13 +13,16 @@ import { makeLazyWebHandler, toWebHandler } from '@rpc-effect/server';
 import type { WebHandlerOptions } from '@rpc-effect/server';
 
 /**
- * Options of {@link createRouteHandler}: `handlers`, `serialization` and `onError` of
- * `toWebHandler`, plus the mount `path` and `basePath`.
+ * Options of {@link createRouteHandler}: `handlers`, `serialization`, `onError`, `maxBodySize` and
+ * `maxBatchSize` of `toWebHandler`, plus the mount `path` and `basePath`.
  *
  * **Details**
  *
  * - `handlers` is required and built once, on the first request; `path` defaults to
  *   `"/api/rpc"`; `serialization` defaults to `"ndjson"` and must match the client.
+ * - `maxBodySize` (bytes) and `maxBatchSize` (calls per request) are unlimited unless set (since
+ *   0.2.0); a request over either is answered `413` without running a handler. Next.js does not
+ *   cap route handler bodies itself, so set `maxBodySize` for a public endpoint.
  *
  * @see {@link createRouteHandler}
  * @category options
@@ -27,7 +30,7 @@ import type { WebHandlerOptions } from '@rpc-effect/server';
  */
 export interface RouteHandlerOptions<R extends Router.Any, LE = never> extends Pick<
   WebHandlerOptions<R, LE>,
-  'handlers' | 'serialization' | 'onError'
+  'handlers' | 'serialization' | 'onError' | 'maxBodySize' | 'maxBatchSize'
 > {
   /**
    * Path of the route handler, i.e. the folder of `route.ts` below `app/`. Defaults to
@@ -124,7 +127,7 @@ const createRouteHandlerFor = <R extends Router.Any, LE = never>(
 
   const server = makeLazyWebHandler(() => toWebHandler(router, { ...options, path }));
 
-  const toEndpoint = async (request: Request): Promise<Request | Response> => {
+  const toEndpoint = (request: Request): Request | Response => {
     const url = new URL(request.url);
     const pathname = trimTrailingSlash(url.pathname);
     if (pathname === path) return request;
@@ -135,18 +138,14 @@ const createRouteHandlerFor = <R extends Router.Any, LE = never>(
       });
     }
     url.pathname = path;
-    return new Request(url, {
-      method: request.method,
-      headers: request.headers,
-      body: await request.arrayBuffer(),
-      signal: request.signal,
-    });
+    // Passing the request as `init` keeps method, headers, signal and the streamed body: it is
+    // not buffered here, so `maxBodySize` still caps what is read.
+    return new Request(url, request);
   };
 
   const POST: NextRouteHandlerFn = async (request) => {
-    const endpoint = await toEndpoint(request);
+    const endpoint = toEndpoint(request);
     if (endpoint instanceof Response) return endpoint;
-    // Checked after the await (not before): `dispose()` may have run while the body was read.
     if (server.isDisposed()) return json(503, { _tag: 'Disposed', message: 'Server disposed' });
     const web = await server.get();
     return web.handler(endpoint);

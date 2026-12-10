@@ -88,6 +88,7 @@ See [Links](#links) for `wsLink` / `localLink` and [Effect client](#effect-clien
 - A router may not use `$effect`, `$router`, `dispose` or `withHeaders` as top-level keys (`createClient` throws).
 - Routers with `requiredForClient` middleware require the `middleware` option (`RpcMiddleware.layerClient(...)`); it is a type error to omit it.
 - The link connects lazily on the first call; after `dispose()` calls fail with `RpcTransportError`.
+- `httpLink` / `httpBatchLink` send `x-rpc-effect-protocol: <PROTOCOL_VERSION>` on every request (set after the `headers` option, so it cannot be overridden); `wsLink` adds it as a query parameter of the socket url (other query parameters are kept). A non-2xx response rejects with `RpcTransportError` carrying `status` and the server's explanation (the `message` of a JSON body, else up to 500 characters of the text body) in `message`; `reason` is `'PayloadTooLarge'` for `413` and `'ProtocolVersionMismatch'` for a `400` carrying the `x-rpc-effect-protocol` response header. A version refused over WebSocket fails without `reason` (browsers hide the upgrade status).
 - `createClient(router, ...)` takes a `Router.Input` (router or router service class, normalised with `Router.from`); a service client is `Client<Router.Of<typeof AppRouter>>` and has the same call types as the equivalent `Router.make` router. `$router` is the normalised router.
 
 **Common mistakes**
@@ -97,6 +98,8 @@ See [Links](#links) for `wsLink` / `localLink` and [Effect client](#effect-clien
 - Don't use `serialization: 'json'` with `httpBatchLink` → the server answers when every call of the POST has finished; keep the default `"ndjson"`.
 - Don't point `wsLink` at a `toWebHandler` endpoint → serve `layerHttp(router, { protocol: 'websocket' })` and match `serialization` (both default to `"ndjson"`; override on both sides or neither).
 - Don't treat every rejection as a domain error → switch on `error._tag`; infrastructure tags start with `@rpc-effect/`.
+- Don't retry an `RpcTransportError` that has a `reason` → the server refused the request and will again: lower `httpBatchLink`'s `maxItems` / the payload (`'PayloadTooLarge'`) or upgrade the stale side (`'ProtocolVersionMismatch'`, e.g. reload the page).
+- Don't forget `x-rpc-effect-protocol` in `Access-Control-Allow-Headers` when the endpoint is on another origin → the preflight fails and every call rejects with `RpcTransportError`.
 - Don't expect `RpcDefect` / `RpcInterrupted` in the `$effect` error channel → inspect the `Cause` (`Effect.exit`, `Effect.catchCause`).
 - Don't give `localLink` a handler layer without the middleware implementations → `Layer.mergeAll(handlers, AuthLive)` (missing ones are a type error).
 - Don't create a client per call → create one per app (or per request on the server) and `dispose()` it.
@@ -242,7 +245,8 @@ the server.
 
 `httpBatchLink` is `httpLink` with batching: queries called in the same tick share one POST (tRPC's
 `httpBatchLink`), so queries fired together (e.g. several `useQuery` hooks mounting at once) cost one
-request. `maxItems` caps the calls per POST.
+request. `maxItems` caps the calls per POST: keep it at or below the server's `maxBatchSize`, or
+larger batches are refused (`RpcTransportError` with `reason: 'PayloadTooLarge'`).
 Calls that set response headers or cookies belong on `httpLink`: a batch shares one response.
 
 ```ts
@@ -260,6 +264,12 @@ const local = createClient(appRouter, { link: localLink({ handlers }) });
 // Real-time: one WebSocket for every call and subscription.
 const live = createClient(appRouter, { link: wsLink({ url: 'ws://localhost:3000/rpc' }) });
 ```
+
+Every link states the wire protocol version it speaks (`PROTOCOL_VERSION` from
+`@rpc-effect/core`): the HTTP links in the `x-rpc-effect-protocol` header, `wsLink` as a query
+parameter of that name. A server on another major version refuses the request, and the call
+rejects with `RpcTransportError` whose `reason` is `'ProtocolVersionMismatch'`. Requests the server
+refuses for their size reject with `reason: 'PayloadTooLarge'` (HTTP `413`).
 
 If a router uses middleware declared with `requiredForClient: true`, `createClient` requires a
 `middleware` option, which is the layer built with `RpcMiddleware.layerClient(...)`.

@@ -11,6 +11,42 @@
  */
 import { Cause, Exit, Option, Predicate, Schema } from 'effect';
 import type { RpcClientError } from 'effect/rpc';
+import { PROTOCOL_VERSION_HEADER } from './Protocol.js';
+
+/**
+ * Why the server refused a request before running it, as recognised by the client: the `reason`
+ * of an {@link RpcTransportError}.
+ *
+ * **When to use**
+ *
+ * Use to switch on `error.reason` and tell a deployment problem apart from a network failure.
+ *
+ * **Details**
+ *
+ * - `"ProtocolVersionMismatch"`: client and server speak different versions of the rpc-effect
+ *   wire protocol (HTTP `400` with the `x-rpc-effect-protocol` response header, or an Electron
+ *   connection refused for that reason). Upgrade one side so both share a major version.
+ * - `"PayloadTooLarge"`: HTTP `413`; the request body exceeded the server's `maxBodySize`, or a
+ *   batched request carried more calls than its `maxBatchSize`.
+ *
+ * **Example** (Explaining a refused request)
+ *
+ * ```ts
+ * import type { RpcTransportErrorReason } from '@rpc-effect/core';
+ *
+ * const explain = (reason: RpcTransportErrorReason | undefined): string =>
+ *   reason === 'ProtocolVersionMismatch'
+ *     ? 'Please reload: a new version was deployed.'
+ *     : reason === 'PayloadTooLarge'
+ *       ? 'The request is too large.'
+ *       : 'Network error.';
+ * ```
+ *
+ * @see {@link RpcTransportError}
+ * @category errors
+ * @since 0.2.0
+ */
+export type RpcTransportErrorReason = 'ProtocolVersionMismatch' | 'PayloadTooLarge';
 
 /**
  * The server died: an unexpected defect (`Effect.die`, a thrown exception, ...) instead of a
@@ -66,13 +102,16 @@ export class RpcDefect extends Schema.TaggedError<RpcDefect>()('@rpc-effect/RpcD
  * **When to use**
  *
  * Match on it to retry, show an "offline" state or report connectivity problems, separately from
- * domain errors and server crashes.
+ * domain errors and server crashes. Check `reason` before retrying: a refused request fails again.
  *
  * **Details**
  *
  * - `_tag` is `'@rpc-effect/RpcTransportError'`.
  * - {@link causeToClientError} builds it from a `Fail(RpcClientError)`: `message` is the
  *   original error's message and `cause` the original `RpcClientError` from `effect/rpc`.
+ * - `status` (since 0.2.0) is the HTTP status when the server answered with a non-2xx status.
+ * - `reason` (since 0.2.0) is set when the client recognises why the server refused the request
+ *   ({@link RpcTransportErrorReason}): `"ProtocolVersionMismatch"` or `"PayloadTooLarge"`.
  *
  * **Example** (Retrying only transport failures)
  *
@@ -85,8 +124,8 @@ export class RpcDefect extends Schema.TaggedError<RpcDefect>()('@rpc-effect/RpcD
  *   try {
  *     return await call();
  *   } catch (error) {
- *     // domain errors and defects are not retried
- *     if (error instanceof RpcTransportError) return call();
+ *     // domain errors, defects and refused requests are not retried
+ *     if (error instanceof RpcTransportError && error.reason === undefined) return call();
  *     throw error;
  *   }
  * };
@@ -102,6 +141,10 @@ export class RpcTransportError extends Schema.TaggedError<RpcTransportError>()(
   {
     message: Schema.String,
     cause: Schema.Defect(),
+    /** HTTP status of the response, when the server answered with a non-2xx status. */
+    status: Schema.optional(Schema.Int),
+    /** Why the server refused the request, when the client recognises it. */
+    reason: Schema.optional(Schema.Literals(['ProtocolVersionMismatch', 'PayloadTooLarge'])),
   },
 ) {}
 
@@ -304,6 +347,46 @@ const defectMessage = (defect: unknown): string => {
   }
 };
 
+const isProtocolVersionMismatch = (u: unknown): boolean =>
+  Predicate.hasProperty(u, '_tag') && u._tag === '@rpc-effect/ProtocolVersionMismatch';
+
+const responseOf = (
+  u: unknown,
+): { readonly status: number; readonly headers: Readonly<Record<string, unknown>> } | undefined =>
+  Predicate.hasProperty(u, 'response') &&
+  Predicate.hasProperty(u.response, 'status') &&
+  typeof u.response.status === 'number' &&
+  Predicate.hasProperty(u.response, 'headers') &&
+  typeof u.response.headers === 'object' &&
+  u.response.headers !== null
+    ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked above: a numeric `status` and an object `headers` (Effect's `Headers` record)
+      (u.response as {
+        readonly status: number;
+        readonly headers: Readonly<Record<string, unknown>>;
+      })
+    : undefined;
+
+/**
+ * Reads the HTTP status and the refusal reason out of an `RpcClientError`: an HTTP status error
+ * (`reason: HttpError`, whose `cause` is Effect's `StatusCodeError`) or a client protocol defect
+ * whose `cause` is a `ProtocolVersionMismatch` (Electron).
+ */
+const transportDetails = (
+  error: RpcClientError.RpcClientError,
+): { status?: number; reason?: RpcTransportErrorReason } => {
+  const detail: unknown = error.reason;
+  if (!Predicate.hasProperty(detail, 'cause')) return {};
+  if (isProtocolVersionMismatch(detail.cause)) return { reason: 'ProtocolVersionMismatch' };
+  const response = responseOf(detail.cause);
+  if (response === undefined) return {};
+  const { status } = response;
+  if (status === 413) return { status, reason: 'PayloadTooLarge' };
+  if (status === 400 && response.headers[PROTOCOL_VERSION_HEADER] !== undefined) {
+    return { status, reason: 'ProtocolVersionMismatch' };
+  }
+  return { status };
+};
+
 /**
  * Collapses the `Cause` of a failed client call into a single {@link ClientError}.
  *
@@ -315,7 +398,8 @@ const defectMessage = (defect: unknown): string => {
  *
  * **Details**
  *
- * - `Fail(e)` where `e` is an `RpcClientError` → `RpcTransportError` (cause = the original error)
+ * - `Fail(e)` where `e` is an `RpcClientError` → `RpcTransportError` (cause = the original error;
+ *   `status` and `reason` read from an HTTP status error or a protocol version refusal)
  * - `Fail(e)` otherwise → `e` itself (the same instance)
  * - `Die(defect)` → `RpcDefect` (message from `defect.message` or `String(defect)`)
  * - interruption only → `RpcInterrupted`
@@ -367,7 +451,11 @@ export const causeToClientError = <E>(
     if (Cause.isFailReason(reason)) {
       const error = reason.error;
       if (isRpcClientError(error)) {
-        return new RpcTransportError({ message: error.message, cause: error });
+        return new RpcTransportError({
+          message: error.message,
+          cause: error,
+          ...transportDetails(error),
+        });
       }
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the guard above excluded RpcClientError; TS cannot narrow a generic `E`
       return error as Exclude<E, RpcClientError.RpcClientError>;

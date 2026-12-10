@@ -12,7 +12,8 @@ import type { Scope } from 'effect';
 import { RpcClient, RpcClientError, RpcSerialization } from 'effect/rpc';
 import type { RpcMessage } from 'effect/rpc';
 import { Link } from '@rpc-effect/client';
-import { closePort, listen, post, readyFrame } from './internal/port.js';
+import { PROTOCOL_VERSION, ProtocolVersionMismatch } from '@rpc-effect/core';
+import { closePort, listen, post, readyFrame, refusedServerVersion } from './internal/port.js';
 import type { PortLike } from './types.js';
 
 /**
@@ -181,6 +182,16 @@ export const messagePortProtocolClient = (
             closePort(port);
             return yield* fail(transportError(timeoutMessage));
           }
+          const serverVersion = refusedServerVersion(data);
+          if (serverVersion !== undefined) {
+            connected = true;
+            closePort(port);
+            const mismatch = new ProtocolVersionMismatch({
+              clientVersion: String(PROTOCOL_VERSION),
+              serverVersion,
+            });
+            return yield* fail(transportError(mismatch.message, mismatch));
+          }
           yield* processFrame(data);
         }
       }).pipe(Effect.forkScoped);
@@ -246,6 +257,8 @@ const acquirePort = (source: PortSource, used: { value: boolean }): Effect.Effec
  * - Promise-client calls reject with `ClientError<E> = E | RpcDefect | RpcTransportError |
  *   RpcInterrupted`; `client.$effect` calls fail with `E | RpcTransportError`.
  * - No `connectTimeout` by default: if nobody serves the port, calls wait forever.
+ * - A server that refused the connection for its protocol version (see `AttachOptions`) fails
+ *   the calls with `RpcTransportError` (`reason: "ProtocolVersionMismatch"`).
  *
  * **Gotchas**
  *

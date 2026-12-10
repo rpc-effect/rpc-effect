@@ -26,7 +26,7 @@ import type {
   ProcedureInfo,
   ProcedureWithHandler,
 } from '@rpc-effect/core';
-import { Context, Effect, Exit, Layer, ManagedRuntime, Option, Stream } from 'effect';
+import { Cause, Context, Effect, Exit, Layer, ManagedRuntime, Option, Stream } from 'effect';
 import type { Schema, Scope } from 'effect';
 import { Headers } from 'effect/http';
 import type { Rpc, RpcGroup } from 'effect/rpc';
@@ -411,8 +411,14 @@ interface Shared {
 const disposedError = (): RpcTransportError =>
   new RpcTransportError({ message: 'The client has been disposed', cause: undefined });
 
-const toTransportError = <E>(error: E): E | RpcTransportError =>
-  isRpcClientError(error) ? new RpcTransportError({ message: error.message, cause: error }) : error;
+// `causeToClientError` also reads the HTTP status and the refusal reason of the error.
+const toTransportError = <E>(error: E): E | RpcTransportError => {
+  if (!isRpcClientError(error)) return error;
+  const converted = causeToClientError(Cause.fail(error));
+  return converted instanceof RpcTransportError
+    ? converted
+    : new RpcTransportError({ message: error.message, cause: error });
+};
 
 const resolveHeaders = (
   layers: ReadonlyArray<HeadersOption>,

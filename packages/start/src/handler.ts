@@ -38,12 +38,15 @@ export const defaultStartPath = '/api/rpc' as const;
 
 /**
  * Options of {@link createStartHandler}: the `toWebHandler` options (`handlers` required,
- * `serialization`, `disableTracing`, `spanPrefix`, `concurrency`, `onError`) plus the mount
- * `path`.
+ * `serialization`, `disableTracing`, `spanPrefix`, `concurrency`, `onError`, `maxBodySize`,
+ * `maxBatchSize`) plus the mount `path`.
  *
  * **Gotchas**
  *
  * - `serialization` (default `"ndjson"`) must match the client's.
+ * - `maxBodySize` (bytes) and `maxBatchSize` (calls per request) are unlimited unless set (since
+ *   0.2.0); a request over either is answered `413` without running a handler. Set them for a
+ *   public endpoint.
  *
  * @see {@link createStartHandler}
  * @category options
