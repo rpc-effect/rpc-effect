@@ -99,7 +99,7 @@ See [Links](#links) for `wsLink` / `localLink` and [Effect client](#effect-clien
 - Don't point `wsLink` at a `toWebHandler` endpoint → serve `layerHttp(router, { protocol: 'websocket' })` and match `serialization` (both default to `"ndjson"`; override on both sides or neither).
 - Don't treat every rejection as a domain error → switch on `error._tag`; infrastructure tags start with `@rpc-effect/`.
 - Don't retry an `RpcTransportError` that has a `reason` → the server refused the request and will again: lower `httpBatchLink`'s `maxItems` / the payload (`'PayloadTooLarge'`) or upgrade the stale side (`'ProtocolVersionMismatch'`, e.g. reload the page).
-- Don't forget `x-rpc-effect-protocol` in `Access-Control-Allow-Headers` when the endpoint is on another origin → the preflight fails and every call rejects with `RpcTransportError`.
+- Don't forget `x-rpc-effect-protocol` in `Access-Control-Allow-Headers` when the endpoint is on another origin → the preflight fails and every call rejects with `RpcTransportError`. Also list it in `Access-Control-Expose-Headers`, or a version mismatch arrives as a `400` with no `reason`.
 - Don't expect `RpcDefect` / `RpcInterrupted` in the `$effect` error channel → inspect the `Cause` (`Effect.exit`, `Effect.catchCause`).
 - Don't give `localLink` a handler layer without the middleware implementations → `Layer.mergeAll(handlers, AuthLive)` (missing ones are a type error).
 - Don't create a client per call → create one per app (or per request on the server) and `dispose()` it.

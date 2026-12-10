@@ -62,6 +62,9 @@ export default config;
 The loader runs when Turbopack compiles the router module, which needs the generated modules to
 exist already: commit them, or run `rpc-effect-codegen` once before the first build.
 
+Codegen needs TypeScript 7, and a Next.js app on TypeScript 7 needs Next.js 16.2 or newer (see
+[supported versions](../versioning#supported-versions)).
+
 ## What it writes
 
 For `router.ts`, two modules next to it:

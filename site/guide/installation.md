@@ -69,7 +69,7 @@ Every package except `@rpc-effect/codegen` also peers on `effect` `^4.2.1`.
 ## TypeScript
 
 The packages are ESM-only with `.d.mts` types: they have no CommonJS `require` export condition.
-CommonJS code on Node ≥ 22.18 can still load them with `require()`, which loads ES modules. Use
+CommonJS code on Node ≥ 22.19 can still load them with `require()`, which loads ES modules. Use
 `"moduleResolution": "Bundler"` or `"NodeNext"` and `"strict": true`. `exactOptionalPropertyTypes`
 is supported.
 

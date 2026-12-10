@@ -97,7 +97,7 @@ that:
   check.
 
 A cross-origin client needs `x-rpc-effect-protocol` in the server's
-`Access-Control-Allow-Headers` (see [Security](../advanced/security#cors)).
+`Access-Control-Allow-Headers` and `Access-Control-Expose-Headers` (see [Security](../advanced/security#cors)).
 
 ::: warning Gotchas
 

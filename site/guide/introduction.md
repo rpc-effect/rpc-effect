@@ -55,7 +55,7 @@ serialization formats, `RpcMiddleware`, `RpcTest`.
 
 - Effect v4 (`effect@^4`). The APIs follow v4: `Context.Service`, `effect/rpc`, `effect/http`,
   `Schema.TaggedError`. Effect v3 snippets do not apply.
-- Node 22.18 or later, or any runtime with `fetch` and Web Streams for the client.
+- Node 22.19 or later, or any runtime with `fetch` and Web Streams for the client.
 - TypeScript with `strict` on. The packages are ESM only.
 
 Next: [install the packages](./installation), then follow the [quick start](./quick-start).

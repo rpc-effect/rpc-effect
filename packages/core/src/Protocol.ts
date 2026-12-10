@@ -64,7 +64,9 @@ export const PROTOCOL_VERSION = 1 as const;
  * **Gotchas**
  *
  * - Cross-origin apps: the header makes the browser's CORS preflight list it in
- *   `Access-Control-Request-Headers`; add it to `Access-Control-Allow-Headers`.
+ *   `Access-Control-Request-Headers`; add it to `Access-Control-Allow-Headers`. Also list it in
+ *   `Access-Control-Expose-Headers`: the client reads it from a `400` to set
+ *   `reason: "ProtocolVersionMismatch"`, and browsers hide unexposed response headers.
  *
  * **Example** (Allowing the header in CORS)
  *
@@ -72,6 +74,7 @@ export const PROTOCOL_VERSION = 1 as const;
  * import { PROTOCOL_VERSION_HEADER } from '@rpc-effect/core';
  *
  * const allowHeaders = ['content-type', 'authorization', PROTOCOL_VERSION_HEADER].join(', ');
+ * const exposeHeaders = PROTOCOL_VERSION_HEADER;
  * ```
  *
  * @see {@link PROTOCOL_VERSION}

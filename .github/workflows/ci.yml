@@ -51,7 +51,7 @@ jobs:
       - name: tRPC parity table
         run: node scripts/verify-parity-table.mjs
 
-  # The rest of the matrix: the `engines` floor (Node 22.18) on Linux, and macOS / Windows for the
+  # The rest of the matrix: the `engines` floor (Node 22.19) on Linux, and macOS / Windows for the
   # packages that handle paths, bundlers and processes (codegen, electron). Lint, typecheck and
   # JSDoc stay on the `ci` job: they do not depend on the Node version or the OS.
   test:
@@ -63,7 +63,8 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            node: 22.18.0
+            # The `engines` floor; also in the `packed` job.
+            node: 22.19.0
             select: -r
           - os: macos-latest
             node: ''
@@ -124,9 +125,11 @@ jobs:
 
       - uses: pnpm/action-setup@v6
 
+      # The `engines` floor (keep in sync with the `test` matrix and every package.json): the smoke
+      # test installs with `npm --engine-strict`, so a dependency that needs a newer Node fails here.
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
+          node-version: 22.19.0
           cache: pnpm
 
       - name: Install

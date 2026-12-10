@@ -7,7 +7,7 @@
 import path from 'node:path';
 import { createGenerator } from './generate.js';
 import type { Generator } from './generate.js';
-import type { CodegenPluginOptions } from './unplugin.js';
+import type { CodegenPluginOptions } from './options.js';
 
 /**
  * The part of the webpack loader context the loader uses (Turbopack implements it too).

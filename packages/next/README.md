@@ -110,6 +110,8 @@ that read the cache, and server actions that keep typed errors.
   file → `return actions('post.create')(input)` inside an exported `async function`.
 - Don't pass a `Schema.Class` instance to a server action (Next's Flight serializer rejects class
   instances) → pass its plain fields object, the `InputAt` type; the server decodes it to the class.
+- Don't pair TypeScript 7 (needed by `@rpc-effect/codegen`) with Next.js older than 16.2 → `next build`
+  fails to load `next.config.ts` or `@/…` paths through TypeScript's JS API; upgrade Next.js.
 - Don't rely on typed errors from an un-awaited `prefetch` that fails while streaming (it arrives
   as a plain `Error`) → `await getQueryClient().prefetchQuery(…)` on pages that need them.
 - Don't pass a relative `url` to a hand-made `httpLink` on the server, or rely on the

@@ -4,7 +4,7 @@ Thank you for your interest in contributing. This monorepo is built on Effect v4
 
 ## Prerequisites
 
-- **Node.js** from [`.nvmrc`](.nvmrc) (library supports Node >= 22.18).
+- **Node.js** from [`.nvmrc`](.nvmrc) (library supports Node >= 22.19).
 - **pnpm** matching `packageManager` in [`package.json`](package.json).
 - Never install Node/pnpm via Homebrew or add per-package lint/format configs; all lint and format rules live in the root [`vite.config.ts`](vite.config.ts).
 
