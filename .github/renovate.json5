@@ -16,10 +16,17 @@
   },
   packageRules: [
     {
+      // Node `engines` floors are a support policy and pnpm in `packageManager` is a toolchain
+      // choice; Dependabot never touched them, so neither does Renovate.
+      matchDepTypes: ['engines', 'packageManager'],
+      enabled: false,
+    },
+    {
       matchManagers: ['github-actions'],
       semanticCommitType: 'chore',
       semanticCommitScope: 'ci',
       groupName: 'actions',
+      separateMajorMinor: false,
     },
     {
       matchManagers: ['npm'],
