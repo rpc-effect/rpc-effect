@@ -6,7 +6,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const tsgo = path.resolve(here, '../../../node_modules/.bin/tsgo');
+// The package's Node entry, run with this Node: `node_modules/.bin/tsgo` is a shell shim that
+// `execFileSync` cannot start on Windows.
+const tsgo = path.resolve(here, '../../../node_modules/@typescript/native-preview/bin/tsgo');
 
 export const copyFixture = (name: string): string => {
   const root = path.join(here, '.tmp');
@@ -23,12 +25,19 @@ export const removeDir = (dir: string): void => {
 /** Type-checks a fixture directory; returns the diagnostics ('' when clean). */
 export const typeCheck = (dir: string): string => {
   try {
-    execFileSync(tsgo, ['-p', path.join(dir, 'tsconfig.json')], {
+    execFileSync(process.execPath, [tsgo, '-p', path.join(dir, 'tsconfig.json')], {
       encoding: 'utf8',
       stdio: 'pipe',
     });
     return '';
   } catch (error) {
+    // A failure to start tsgo at all (no exit status) is not a list of diagnostics.
+    if (
+      typeof error !== 'object' ||
+      error === null ||
+      typeof Reflect.get(error, 'status') !== 'number'
+    )
+      throw error;
     const field = (key: 'stdout' | 'stderr'): string => {
       const value: unknown =
         typeof error === 'object' && error !== null ? Reflect.get(error, key) : undefined;
