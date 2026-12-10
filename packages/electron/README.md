@@ -73,6 +73,11 @@ from `src/types.ts`.
 - `x-effect-trpc-sender-id` is set by the main process; renderer values are replaced.
 - `rendererLink` fails calls after `connectTimeout` (default `10 seconds`) without an
   acknowledgement; `messagePortLink` has no timeout unless you pass one.
+- The connect message carries `protocolVersion` (`PROTOCOL_VERSION` from `@rpc-effect/core`);
+  `installPreloadBridge` forwards it and `MainRpcServer` passes it to `MessagePortServer.attach`
+  (`AttachOptions.protocolVersion`). Another version → the server posts a refusal frame and closes
+  the port; calls reject with `RpcTransportError` (`reason: 'ProtocolVersionMismatch'`). No version
+  (a hand-written bridge that drops it) → accepted.
 
 **Common mistakes**
 

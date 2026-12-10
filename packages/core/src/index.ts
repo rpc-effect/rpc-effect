@@ -43,6 +43,13 @@ export {
   RpcTransportError,
   type ClientError,
   type ClientInfrastructureError,
+  type RpcTransportErrorReason,
 } from './ClientError.js';
+export {
+  checkProtocolVersion,
+  PROTOCOL_VERSION,
+  PROTOCOL_VERSION_HEADER,
+  ProtocolVersionMismatch,
+} from './Protocol.js';
 export * as Codecs from './Codecs.js';
 export { HttpContext } from './HttpContext.js';

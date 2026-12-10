@@ -35,6 +35,11 @@ export interface PreloadBridgeOptions<Port = PortLike> {
 export interface ConnectMessage {
   readonly type: typeof connectMessageType;
   readonly channel: string;
+  /**
+   * The rpc-effect protocol version the renderer speaks (`PROTOCOL_VERSION` from
+   * `@rpc-effect/core`), since 0.2.0. Forwarded to the main process, which refuses another one.
+   */
+  readonly protocolVersion?: number | undefined;
 }
 
 const isConnectMessage = (data: unknown, channel: string): data is ConnectMessage =>
@@ -116,7 +121,14 @@ export const installPreloadBridge = <Port = PortLike>(
     if (!isConnectMessage(event.data, channel)) return;
     const port = event.ports[0];
     if (port === undefined || event.ports.length !== 1) return;
-    ipcRenderer.postMessage(channel, { type: connectMessageType }, [port]);
+    const { protocolVersion } = event.data;
+    ipcRenderer.postMessage(
+      channel,
+      typeof protocolVersion === 'number'
+        ? { type: connectMessageType, protocolVersion }
+        : { type: connectMessageType },
+      [port],
+    );
   };
   target.addEventListener('message', listener);
   return () => target.removeEventListener('message', listener);

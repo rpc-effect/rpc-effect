@@ -43,6 +43,10 @@ const readFrames = async (response: Response): Promise<ReadonlyArray<Frame>> =>
 const exitOf = (frames: ReadonlyArray<Frame>): unknown =>
   frames.find((frame) => frame._tag === 'Exit')?.exit;
 
+/** One NDJSON `post.byId` request message. */
+const message = (id: string): string =>
+  `${JSON.stringify({ _tag: 'Request', id, tag: 'post.byId', payload: { id: 1 }, headers: [] })}\n`;
+
 describe('createRouteHandler', () => {
   test('POST answers a raw rpc request with the encoded Exit', async () => {
     const { handlers } = makeFixture();
@@ -211,7 +215,7 @@ describe('createRouteHandler', () => {
     expect(response.status).toBe(200);
   });
 
-  test('dispose() while a rewritten request body is read: no server is built afterwards', async () => {
+  test('a rewritten request streams its body to the endpoint; dispose() waits for it', async () => {
     const { handlers, state } = makeFixture();
     const route = createRouteHandler(appRouter, { handlers });
     let releaseBody!: () => void;
@@ -226,7 +230,8 @@ describe('createRouteHandler', () => {
         controller.close();
       },
     });
-    // A sub-path (tRPC-style URL) is rewritten to the endpoint, which buffers the body.
+    // A sub-path (tRPC-style URL) is rewritten to the endpoint without buffering the body, so
+    // the server's `maxBodySize` caps what is read.
     const pending = route.POST(
       new Request('http://localhost/api/rpc/post.byId', {
         method: 'POST',
@@ -235,11 +240,35 @@ describe('createRouteHandler', () => {
         duplex: 'half',
       } as RequestInit),
     );
-    await route.dispose();
+    const disposed = route.dispose();
     releaseBody();
-    expect((await pending).status).toBe(503);
-    await route.dispose();
-    expect(state.builds).toEqual({ count: 0, released: 0 });
+    await disposed;
+    expect([200, 503]).toContain((await pending).status);
+    expect(state.builds).toEqual({ count: 1, released: 1 });
+  });
+
+  test('maxBodySize and maxBatchSize reach the server (413), also on rewritten paths', async () => {
+    const { handlers } = makeFixture();
+    await using route = createRouteHandler(appRouter, {
+      handlers,
+      maxBodySize: 512,
+      maxBatchSize: 1,
+    });
+    const ok = await route.POST(rpcRequest('http://localhost/api/rpc', 'post.byId', { id: 1 }));
+    expect(ok.status).toBe(200);
+    const big = await route.POST(
+      rpcRequest('http://localhost/api/rpc/post.byId', 'post.byId', { pad: 'x'.repeat(1000) }),
+    );
+    expect(big.status).toBe(413);
+    const batch = await route.POST(
+      new Request('http://localhost/api/rpc', {
+        method: 'POST',
+        headers: { 'content-type': 'application/ndjson' },
+        body: message('1') + message('2'),
+      }),
+    );
+    expect(batch.status).toBe(413);
+    expect(await batch.json()).toMatchObject({ _tag: 'BatchTooLarge' });
   });
 
   test('dispose() before any request does not build anything', async () => {

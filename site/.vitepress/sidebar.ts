@@ -76,6 +76,7 @@ const guide: DefaultTheme.SidebarItem[] = [
     text: 'Advanced',
     items: [
       { text: 'Authentication', link: '/guide/advanced/auth' },
+      { text: 'Security', link: '/guide/advanced/security' },
       { text: 'Typed errors through SSR', link: '/guide/advanced/ssr-errors' },
       { text: 'Multiple routers', link: '/guide/advanced/multiple-routers' },
       { text: 'Live data over WebSocket', link: '/guide/advanced/live-data' },

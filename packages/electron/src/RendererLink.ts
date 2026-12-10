@@ -8,6 +8,7 @@
  * @since 0.1.0
  */
 import type { Link } from '@rpc-effect/client';
+import { PROTOCOL_VERSION } from '@rpc-effect/core';
 import { messagePortLink } from './MessagePortLink.js';
 import type { MessagePortLinkOptions } from './MessagePortLink.js';
 import { connectMessageType, defaultChannel } from './types.js';
@@ -62,6 +63,9 @@ type ChannelGlobal<Port> = { readonly MessageChannel?: MessageChannelLike<Port> 
  *   process (missing bridge, channel mismatch, server not started) calls fail with
  *   `RpcTransportError` instead of hanging.
  * - Works with `@rpc-effect/tanstack-react-query` like any other link.
+ * - The connect message carries `protocolVersion` (`PROTOCOL_VERSION` of `@rpc-effect/core`).
+ *   A main process on another version refuses the connection: calls reject with
+ *   `RpcTransportError` (`reason: "ProtocolVersionMismatch"`).
  *
  * **Gotchas**
  *
@@ -124,7 +128,11 @@ export const rendererLink = <Port = PortLike>(options: RendererLinkOptions<Port>
         throw new Error('rendererLink: no window / MessageChannel (pass them outside a renderer)');
       }
       const { port1, port2 } = new Channel();
-      const message: ConnectMessage = { type: connectMessageType, channel };
+      const message: ConnectMessage = {
+        type: connectMessageType,
+        channel,
+        protocolVersion: PROTOCOL_VERSION,
+      };
       target.postMessage(message, '*', [port2]);
       return port1;
     },

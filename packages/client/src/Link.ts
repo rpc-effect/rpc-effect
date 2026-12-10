@@ -10,8 +10,8 @@
  *
  * @since 0.1.0
  */
-import { ProcedureKind } from '@rpc-effect/core';
-import { Context, Effect, Exit, Layer, Scope, Stream } from 'effect';
+import { PROTOCOL_VERSION, PROTOCOL_VERSION_HEADER, ProcedureKind } from '@rpc-effect/core';
+import { Context, Effect, Exit, Layer, Predicate, Scope, Stream } from 'effect';
 import {
   FetchHttpClient,
   Headers,
@@ -19,6 +19,7 @@ import {
   HttpClientError,
   HttpClientRequest,
 } from 'effect/http';
+import type { HttpClientResponse } from 'effect/http';
 import { RpcClient, RpcClientError, RpcSerialization, RpcServer } from 'effect/rpc';
 import type { Rpc, RpcGroup, RpcMessage } from 'effect/rpc';
 import { Socket } from 'effect/socket';
@@ -203,9 +204,57 @@ const resolveHeaders = (
       })
     : Effect.succeed(Headers.fromInput(headers));
 
+/** Longest server message kept in a status error's description. */
+const maxDescription = 500;
+
+/**
+ * The server's explanation of a non-2xx response: the `message` of a JSON body (what the rpc-effect
+ * server sends when it refuses a request), else the start of the text body.
+ */
+const describeResponse = (
+  response: HttpClientResponse.HttpClientResponse,
+): Effect.Effect<string | undefined> =>
+  response.text.pipe(
+    Effect.map((text) => {
+      let described = text.trim();
+      try {
+        const parsed: unknown = JSON.parse(described);
+        if (Predicate.hasProperty(parsed, 'message') && typeof parsed.message === 'string') {
+          described = parsed.message;
+        }
+      } catch {
+        // not JSON: keep the text
+      }
+      if (described === '') return undefined;
+      return described.length > maxDescription
+        ? `${described.slice(0, maxDescription)}...`
+        : described;
+    }),
+    Effect.orElseSucceed(() => undefined),
+  );
+
+/** `HttpClientResponse.filterStatusOk`, with the server's explanation as the description. */
+const failOnNonOkStatus = (
+  response: HttpClientResponse.HttpClientResponse,
+): Effect.Effect<HttpClientResponse.HttpClientResponse, HttpClientError.HttpClientError> =>
+  response.status >= 200 && response.status < 300
+    ? Effect.succeed(response)
+    : Effect.flatMap(describeResponse(response), (description) =>
+        Effect.fail(
+          new HttpClientError.HttpClientError({
+            reason: new HttpClientError.StatusCodeError({
+              request: response.request,
+              response,
+              description: description ?? 'non 2xx status code',
+            }),
+          }),
+        ),
+      );
+
 /**
  * The `HttpClient` of the HTTP links: the global or custom `fetch`, non-2xx responses as errors
- * and the `headers` option resolved once per request.
+ * (with the server's explanation), the `headers` option resolved once per request and the
+ * protocol version header.
  */
 const httpClientLayer = (
   link: string,
@@ -267,16 +316,25 @@ const httpClientLayer = (
   const fetchLayer = FetchHttpClient.layer.pipe(Layer.provide(abortOnRelease));
   return Layer.effect(HttpClient.HttpClient)(
     Effect.gen(function* () {
-      const ok = HttpClient.filterStatusOk(yield* HttpClient.HttpClient);
-      return headers === undefined
-        ? ok
-        : ok.pipe(
-            HttpClient.mapRequestEffect((request) =>
-              Effect.map(resolveHeaders(link, headers, request), (resolved) =>
-                HttpClientRequest.setHeaders(request, resolved),
+      const ok = HttpClient.transformResponse(
+        yield* HttpClient.HttpClient,
+        Effect.flatMap(failOnNonOkStatus),
+      );
+      const withHeaders =
+        headers === undefined
+          ? ok
+          : ok.pipe(
+              HttpClient.mapRequestEffect((request) =>
+                Effect.map(resolveHeaders(link, headers, request), (resolved) =>
+                  HttpClientRequest.setHeaders(request, resolved),
+                ),
               ),
-            ),
-          );
+            );
+      // Applied after the `headers` option, so it always states the version this build speaks.
+      return HttpClient.mapRequest(
+        withHeaders,
+        HttpClientRequest.setHeader(PROTOCOL_VERSION_HEADER, String(PROTOCOL_VERSION)),
+      );
     }),
   ).pipe(Layer.provide(fetchLayer));
 };
@@ -312,7 +370,13 @@ export interface HttpLinkOptions {
  *
  * - The server must use `RpcServer.layerHttp` with `protocol: "http"` and the same
  *   serialization (the `@rpc-effect/server` adapters do).
- * - Non-2xx responses and network errors surface as `RpcTransportError`.
+ * - Non-2xx responses and network errors surface as `RpcTransportError`. For a non-2xx response
+ *   it carries the HTTP `status` and the server's explanation in `message`; a refused request
+ *   also gets a `reason`: `"PayloadTooLarge"` (`413`, the server's `maxBodySize` /
+ *   `maxBatchSize`) or `"ProtocolVersionMismatch"` (client and server on different major
+ *   versions).
+ * - Every request carries the `x-rpc-effect-protocol` header (`PROTOCOL_VERSION` from
+ *   `@rpc-effect/core`), so the server can refuse a client that speaks another wire format.
  * - `headers` are sent as HTTP headers; a function is evaluated once per request. They reach
  *   server middleware and handlers as `headers`.
  * - `fetch` replaces the global fetch, e.g. to call a `toWebHandler` handler without a network.
@@ -321,6 +385,8 @@ export interface HttpLinkOptions {
  *
  * - `url` must be absolute `http:` / `https:`; a relative URL like `"/rpc"` throws when the link
  *   is created. In the browser use `new URL('/rpc', location.origin).href`.
+ * - Cross-origin endpoints: the CORS preflight must allow the `x-rpc-effect-protocol` header
+ *   (and `content-type`) in `Access-Control-Allow-Headers`.
  *
  * **Example** (Calling a server with an auth header)
  *
@@ -370,7 +436,11 @@ export const httpLink = (options: HttpLinkOptions): Link => {
  * @since 0.1.0
  */
 export type HttpBatchLinkOptions = HttpLinkOptions & {
-  /** Maximum number of calls in one POST (a positive integer); default: no limit. */
+  /**
+   * Maximum number of calls in one POST (a positive integer); default: no limit. Keep it at or
+   * below the server's `maxBatchSize`, or larger batches fail with `RpcTransportError`
+   * (`reason: "PayloadTooLarge"`).
+   */
   readonly maxItems?: number | undefined;
 };
 
@@ -420,6 +490,8 @@ const queryTags = <Rpcs extends Rpc.Any>(group: RpcGroup.RpcGroup<Rpcs>): Readon
  *   default `"ndjson"`.
  * - `url` must be absolute `http:` / `https:` and `maxItems` a positive integer; otherwise the
  *   link throws when it is created.
+ * - A server with `maxBatchSize` refuses a larger batch (every call of it fails with
+ *   `RpcTransportError`, `reason: "PayloadTooLarge"`): set `maxItems` at or below it.
  *
  * **Example** (Two queries in one request)
  *
@@ -508,6 +580,13 @@ export interface WsLinkOptions {
   readonly WebSocket?: Layer.Layer<Socket.WebSocketConstructor> | undefined;
 }
 
+/** Adds the protocol version as a query parameter: browsers cannot set WebSocket headers. */
+const withProtocolVersion = (url: string): string => {
+  const parsed = new URL(url);
+  parsed.searchParams.set(PROTOCOL_VERSION_HEADER, String(PROTOCOL_VERSION));
+  return parsed.href;
+};
+
 /**
  * A link over a single multiplexed WebSocket connection (opened lazily on the first call,
  * closed by `client.dispose()`).
@@ -523,10 +602,14 @@ export interface WsLinkOptions {
  *   serialization, e.g. `layerHttp(router, { protocol: 'websocket', serialization: 'ndjson' })`
  *   from `@rpc-effect/server`.
  * - Rpc headers (`createClient({ headers })`, per-call `headers`) are sent with each rpc message.
+ * - The url gets the protocol version as the `x-rpc-effect-protocol` query parameter (browsers
+ *   cannot set WebSocket headers); other query parameters are kept.
  *
  * **Gotchas**
  *
  * - `url` must be absolute `ws:` / `wss:`; anything else throws when the link is created.
+ * - A server on another protocol version refuses the upgrade with `400`. The WebSocket API does
+ *   not expose that status, so calls fail with a plain `RpcTransportError` (no `reason`).
  * - Both the link and `layerHttp(..., { protocol: 'websocket' })` default to `"ndjson"`; if you
  *   set `serialization` on one side, set the same value on the other.
  *
@@ -560,7 +643,7 @@ export const wsLink = (options: WsLinkOptions): Link => {
   return fromProtocol(
     RpcClient.layerProtocolSocket({ retryTransientErrors: options.retryTransientErrors }).pipe(
       Layer.provide([
-        Socket.layerWebSocket(url).pipe(
+        Socket.layerWebSocket(withProtocolVersion(url)).pipe(
           Layer.provide(options.WebSocket ?? Socket.layerWebSocketConstructorGlobal),
         ),
         serializationLayer(options.serialization),

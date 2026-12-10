@@ -75,6 +75,11 @@ that read the cache, and server actions that keep typed errors.
   can read the request and set response headers and cookies with `HttpContext`
   (`@rpc-effect/core`) over HTTP.
 - `GET` always answers `405`; every call (subscriptions included) is a `POST`.
+- `createRouteHandler` also takes `maxBodySize` (bytes) and `maxBatchSize` (calls per request)
+  from `toWebHandler`: unlimited unless set, `413` over them, no handler runs. Requests on a
+  catch-all sub-path are rewritten to the endpoint without buffering the body, so the cap holds
+  there too. The protocol version check of `@rpc-effect/server` applies (`400` for another
+  version).
 - Server actions never reject with a procedure error: they resolve with an encoded `Exit`
   (`EncodedActionResult`), decoded on the client with the router's schemas.
 - Server `getQueryClient()` is per request (`React.cache`); browser `getQueryClient()` is a
