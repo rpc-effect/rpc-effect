@@ -1,0 +1,73 @@
+// Weekly dependency updates, grouped to keep PR noise low. Security updates (from GitHub
+// vulnerability alerts) bypass the schedule and arrive as soon as an advisory is published.
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: ['config:recommended', ':semanticCommits'],
+  schedule: ['before 6am on monday'],
+  timezone: 'Etc/UTC',
+  // Same scope as Dependabot had: Node (.nvmrc) and other managers stay manual.
+  enabledManagers: ['github-actions', 'npm'],
+  prConcurrentLimit: 10,
+  // Bump the ranges in the pnpm catalog (and package.json), not just the lockfile.
+  rangeStrategy: 'bump',
+  vulnerabilityAlerts: {
+    enabled: true,
+    schedule: ['at any time'],
+  },
+  packageRules: [
+    {
+      // Node `engines` floors are a support policy and pnpm in `packageManager` is a toolchain
+      // choice; Dependabot never touched them, so neither does Renovate.
+      matchDepTypes: ['engines', 'packageManager'],
+      enabled: false,
+    },
+    {
+      matchManagers: ['github-actions'],
+      semanticCommitType: 'chore',
+      semanticCommitScope: 'ci',
+      groupName: 'actions',
+      separateMajorMinor: false,
+    },
+    {
+      matchManagers: ['npm'],
+      semanticCommitType: 'chore',
+      semanticCommitScope: 'deps',
+    },
+    {
+      // Catch-all for non-major npm bumps; the named groups below take precedence.
+      matchManagers: ['npm'],
+      matchUpdateTypes: ['minor', 'patch'],
+      groupName: 'minor and patch',
+    },
+    {
+      // Effect packages share one release train.
+      matchManagers: ['npm'],
+      matchPackageNames: ['effect', '@effect/**'],
+      groupName: 'effect',
+      // Keep majors in the group too, as Dependabot did.
+      separateMajorMinor: false,
+    },
+    {
+      // vite-plus bundles oxlint, which @effect/tsgo must support; bump the toolchain together.
+      matchManagers: ['npm'],
+      matchPackageNames: ['vite-plus', '@effect/tsgo', 'typescript', '@typescript/**'],
+      groupName: 'toolchain',
+      // Keep majors in the group too, as Dependabot did.
+      separateMajorMinor: false,
+    },
+    {
+      matchManagers: ['npm'],
+      matchPackageNames: ['@tanstack/**'],
+      groupName: 'tanstack',
+      // Keep majors in the group too, as Dependabot did.
+      separateMajorMinor: false,
+    },
+    {
+      matchManagers: ['npm'],
+      matchPackageNames: ['react', 'react-dom', '@types/react', '@types/react-dom'],
+      groupName: 'react',
+      // Keep majors in the group too, as Dependabot did.
+      separateMajorMinor: false,
+    },
+  ],
+}
