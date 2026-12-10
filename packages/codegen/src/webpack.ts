@@ -8,7 +8,7 @@ import type { UnpluginInstance } from 'unplugin';
 import type { CodegenPluginOptions } from './unplugin.js';
 import { unplugin } from './unplugin.js';
 
-// `effectTrpcCodegen` is annotated: unplugin does not export the inferred plugin type
+// `rpcEffectCodegen` is annotated: unplugin does not export the inferred plugin type
 // (`WebpackPluginInstance`), so the emitted declaration would name an undeclared type.
 
 /**

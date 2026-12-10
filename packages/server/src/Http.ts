@@ -433,8 +433,9 @@ const toWebHandlerFromInput = (
 
 /**
  * Builds a fetch handler (`(request: Request) => Promise<Response>`) serving a router over HTTP,
- * for any fetch runtime: Next.js route handlers, TanStack Start server routes, Bun, Deno,
- * Cloudflare Workers, Hono, ...
+ * for any fetch runtime: Next.js route handlers, TanStack Start server routes, and other fetch
+ * servers (Bun, Deno, Cloudflare Workers, Hono). CI runs it on Node only; other runtimes are
+ * expected to work through the standard fetch API but are not tested.
  *
  * **When to use**
  *

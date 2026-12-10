@@ -29,7 +29,7 @@ that read the cache, and server actions that keep typed errors.
 
 - TanStack Start app → use `@rpc-effect/start`.
 - Plain React (Vite SPA, no RSC) → use `@rpc-effect/tanstack-react-query` + `@rpc-effect/client`.
-- Any other fetch server (Bun, Deno, Workers, Hono) → `toWebHandler` from `@rpc-effect/server`.
+- Any other fetch server (Bun, Deno, Workers, Hono; not covered by CI) → `toWebHandler` from `@rpc-effect/server`.
 
 **Entry points** (all from `@rpc-effect/next`; the package has no subpaths and no
 `'use client'` / `'use server'` directives of its own):
