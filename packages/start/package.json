@@ -1,6 +1,6 @@
 {
   "name": "@rpc-effect/start",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "TanStack Start server route handler, isomorphic client, and loader helpers for rpc-effect",
   "keywords": [
     "effect",
