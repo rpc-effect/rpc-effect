@@ -26,6 +26,7 @@ import {
 import type {
   DefaultFeatureFlags,
   RpcDehydrateOptions,
+  RpcHydrationBoundaryProps,
   RpcOptionsProxy,
 } from '@rpc-effect/tanstack-react-query';
 import type { DehydratedState, QueryClient } from '@tanstack/react-query';
@@ -116,10 +117,14 @@ export interface RscClientSource<R extends Router.Any> {
  * @category models
  * @since 0.1.0
  */
-export type HydrationBoundaryComponent = React.ComponentType<{
-  readonly state: DehydratedState;
-  readonly children?: React.ReactNode;
-}>;
+export type HydrationBoundaryComponent =
+  | React.ComponentType<{
+      readonly state: DehydratedState;
+      readonly children?: React.ReactNode;
+    }>
+  // Listed on its own: with React 18's types, `propTypes` makes the boundary's own props
+  // (`state: DehydratedState | null | undefined`) incompatible with the member above.
+  | React.ComponentType<RpcHydrationBoundaryProps>;
 
 /**
  * Options of {@link createRscHelpers}. All are optional, but real App Router apps must pass

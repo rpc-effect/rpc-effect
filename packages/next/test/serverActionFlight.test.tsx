@@ -10,7 +10,7 @@ import { NoteInput, noteHandlers, noteRouter } from './flight-fixtures.js';
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Next ships its Flight client untyped; `encodeReply` encodes server action arguments
 const { encodeReply } = createRequire(import.meta.url)(
-  'next/dist/compiled/react-server-dom-webpack/client.node.js',
+  'next/dist/compiled/react-server-dom-webpack/client.edge.js',
 ) as { readonly encodeReply: (args: ReadonlyArray<unknown>) => Promise<string | FormData> };
 
 /**

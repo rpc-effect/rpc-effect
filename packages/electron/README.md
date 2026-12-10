@@ -128,6 +128,9 @@ node scripts/verify-jsdoc.mjs electron
 pnpm add @rpc-effect/electron @rpc-effect/client @rpc-effect/server @rpc-effect/core effect
 ```
 
+`electron` (>= 30) is an optional peer dependency: the package never imports it at runtime (you
+pass `ipcMain` / `ipcRenderer` in), so package managers do not install the Electron binary for it.
+
 ## Setup (three files)
 
 Define the router in a module that both processes can import. It holds only schemas, no

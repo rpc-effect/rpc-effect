@@ -72,6 +72,11 @@
     "effect": "catalog:",
     "electron": ">=30.0.0"
   },
+  "peerDependenciesMeta": {
+    "electron": {
+      "optional": true
+    }
+  },
   "engines": {
     "node": ">=22.18.0"
   }

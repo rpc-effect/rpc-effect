@@ -3,7 +3,13 @@
  *
  * @since 0.1.0
  */
+import type { UnpluginInstance } from 'unplugin';
+
+import type { CodegenPluginOptions } from './unplugin.js';
 import { unplugin } from './unplugin.js';
+
+// `effectTrpcCodegen` is annotated: unplugin does not export the inferred plugin type
+// (`JsPlugin`), so the emitted declaration would name an undeclared type.
 
 /**
  * Creates the Farm plugin that keeps `router.gen.ts` / `router.client.gen.ts` of `routers` up
@@ -36,6 +42,7 @@ import { unplugin } from './unplugin.js';
  * @category constructors
  * @since 0.1.0
  */
-export const rpcEffectCodegen = unplugin.farm;
+export const rpcEffectCodegen: UnpluginInstance<CodegenPluginOptions, false>['farm'] =
+  unplugin.farm;
 
 export type { CodegenPluginOptions } from './unplugin.js';
