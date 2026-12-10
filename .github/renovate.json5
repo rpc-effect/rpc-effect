@@ -35,22 +35,30 @@
       matchManagers: ['npm'],
       matchPackageNames: ['effect', '@effect/**'],
       groupName: 'effect',
+      // Keep majors in the group too, as Dependabot did.
+      separateMajorMinor: false,
     },
     {
       // vite-plus bundles oxlint, which @effect/tsgo must support; bump the toolchain together.
       matchManagers: ['npm'],
       matchPackageNames: ['vite-plus', '@effect/tsgo', 'typescript', '@typescript/**'],
       groupName: 'toolchain',
+      // Keep majors in the group too, as Dependabot did.
+      separateMajorMinor: false,
     },
     {
       matchManagers: ['npm'],
       matchPackageNames: ['@tanstack/**'],
       groupName: 'tanstack',
+      // Keep majors in the group too, as Dependabot did.
+      separateMajorMinor: false,
     },
     {
       matchManagers: ['npm'],
       matchPackageNames: ['react', 'react-dom', '@types/react', '@types/react-dom'],
       groupName: 'react',
+      // Keep majors in the group too, as Dependabot did.
+      separateMajorMinor: false,
     },
   ],
 }
