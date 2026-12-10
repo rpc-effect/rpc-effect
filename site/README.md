@@ -1,4 +1,4 @@
-# effect-trpc documentation site
+# rpc-effect documentation site
 
 The [VitePress](https://vitepress.dev) site published at
 <https://rpc-effect.vercel.app>. Guides are hand-written Markdown, every code

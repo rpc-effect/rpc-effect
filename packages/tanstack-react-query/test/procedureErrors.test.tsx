@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Port of trpc/packages/tanstack-react-query/test/procedureErrors.test.tsx: in effect-trpc the
+// Port of trpc/packages/tanstack-react-query/test/procedureErrors.test.tsx: in rpc-effect the
 // procedure error union is the set of `Schema.TaggedError` classes it declares, so `error` is
 // `ClientError<E>` and can be narrowed by `_tag` / `instanceof`.
 import { createClient, localLink } from '@rpc-effect/client';

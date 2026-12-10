@@ -60,7 +60,7 @@ let out = '';
 const page = (name: string): string => readFileSync(join(out, `${name}.md`), 'utf8');
 
 beforeAll(() => {
-  out = mkdtempSync(join(tmpdir(), 'effect-trpc-api-'));
+  out = mkdtempSync(join(tmpdir(), 'rpc-effect-api-'));
   execFileSync(process.execPath, [generator, '--out', out], { cwd: repo, stdio: 'pipe' });
 });
 
@@ -70,7 +70,7 @@ afterAll(() => {
 
 describe('gen-api', () => {
   it('refuses to clear an --out folder it did not create', () => {
-    const foreign = mkdtempSync(join(tmpdir(), 'effect-trpc-foreign-'));
+    const foreign = mkdtempSync(join(tmpdir(), 'rpc-effect-foreign-'));
     writeFileSync(join(foreign, 'keep.txt'), 'user data');
     try {
       expect(() =>

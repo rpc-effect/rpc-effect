@@ -24,9 +24,9 @@ export class AppRouter extends Context.Service<AppRouter>()('AppRouter', {
 ```
 
 ```sh
-effect-trpc-codegen src/router.ts            # once
-effect-trpc-codegen --watch src/router.ts    # next to `next dev`, or any dev server
-effect-trpc-codegen --check src/router.ts    # CI: exit 1 when a generated module is stale
+rpc-effect-codegen src/router.ts            # once
+rpc-effect-codegen --watch src/router.ts    # next to `next dev`, or any dev server
+rpc-effect-codegen --check src/router.ts    # CI: exit 1 when a generated module is stale
 ```
 
 ```ts
@@ -60,9 +60,9 @@ errors, and only warns in Vite dev, where every change regenerates:
 
 ```ts
 // vite.config.ts (every entry takes the same options)
-import { effectTrpcCodegen } from '@rpc-effect/codegen/vite';
+import { rpcEffectCodegen } from '@rpc-effect/codegen/vite';
 
-export default { plugins: [effectTrpcCodegen({ routers: ['src/router.ts'] })] };
+export default { plugins: [rpcEffectCodegen({ routers: ['src/router.ts'] })] };
 ```
 
 Turbopack runs webpack loaders but not plugins: apply the loader to the router module.
@@ -83,7 +83,7 @@ const config: NextConfig = {
 ```
 
 The loader runs when the router module is compiled (the server imports `router.gen.ts`, which
-imports it), so commit the generated modules or run `effect-trpc-codegen` once before the first
+imports it), so commit the generated modules or run `rpc-effect-codegen` once before the first
 build.
 
 ## What maps to what
@@ -134,22 +134,22 @@ Do not use it for routers whose procedures all have `.output(...)` (nothing to i
 | Import path                | Exports                                                                                                                                              | Source                              |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | `@rpc-effect/codegen`      | `generate`, `createGenerator`, `runCommand`; types `GenerateOptions`, `GenerateResult`, `GeneratedFile`, `ProcedureReport`, `Generator`, `CommandIO` | `src/generate.ts`, `src/command.ts` |
-| `@rpc-effect/codegen/vite` | `effectTrpcCodegen`; types `CodegenPlugin`, `CodegenPluginOptions`, `CodegenPluginContext`                                                           | `src/vite.ts`                       |
-| bin `effect-trpc-codegen`  | `[--project tsconfig.json] [--watch \| --check] <router.ts>...`                                                                                      | `src/cli.ts`                        |
+| `@rpc-effect/codegen/vite` | `rpcEffectCodegen`; types `CodegenPlugin`, `CodegenPluginOptions`, `CodegenPluginContext`                                                            | `src/vite.ts`                       |
+| bin `rpc-effect-codegen`   | `[--project tsconfig.json] [--watch \| --check] <router.ts>...`                                                                                      | `src/cli.ts`                        |
 
 **Golden path**
 
 1. Write the router (a router service class or a `Router.make` constant, exported) with
    `Procedure` chains and no `.output` / `.error`; keep schemas, errors and middleware tags in a
    separate module (e.g. `models.ts`).
-2. `effect-trpc-codegen src/router.ts`, or the bundler plugin of your bundler
+2. `rpc-effect-codegen src/router.ts`, or the bundler plugin of your bundler
    (`@rpc-effect/codegen/<bundler>`; Turbopack: `@rpc-effect/codegen/loader`).
 3. Server: `import { AppRouter } from './router.gen.js'`, serve with
    `Handlers.fromService(AppRouter)` (a router service) or `Handlers.fromProcedures(AppRouter)`
    (a `Router.make` router) plus the middleware layers.
 4. Clients: `import { AppRouter } from './router.client.gen.js'` for `createClient`,
    `createRpcContext`, framework adapters.
-5. CI: `effect-trpc-codegen --check src/router.ts`.
+5. CI: `rpc-effect-codegen --check src/router.ts`.
 
 **Invariants**
 
@@ -169,7 +169,7 @@ Do not use it for routers whose procedures all have `.output(...)` (nothing to i
   Same-named bindings from different modules (two local `Input` schemas) stay distinct: the
   later one is renamed `Input_2` in the client module.
 - `__contract_<Router>` in the client module is a compile error (`router.client.gen.ts is out of
-  date: run effect-trpc-codegen`) when the client contract no longer matches the server router.
+  date: run rpc-effect-codegen`) when the client contract no longer matches the server router.
 - `router.gen.ts` itself is a compile error when a handler no longer returns what its generated
   `output` schema accepts (`the output schema of '<path>' does not accept what its handler
   returns`): `Router.withSchemas` checks each inferred output against the handler's type. Each
@@ -208,7 +208,7 @@ Do not use it for routers whose procedures all have `.output(...)` (nothing to i
   (`Handlers.fromService` / `fromProcedures` report `procedure '<path>' has no output schema`).
 - Relying on types alone for freshness: they catch changed outputs and failures with literal tags, not a
   stale file that still type-checks (an error that is no longer thrown, generator upgrades). Run
-  `effect-trpc-codegen --check` in CI.
+  `rpc-effect-codegen --check` in CI.
 - Passing a router service whose `make` reads services to `createClient` / `toWebHandler` /
   `createCaller` (compile error; a runtime error naming the fix if cast away): pass
   `router.client.gen.ts` there and serve the class from `router.gen.ts` with `Handlers.fromService`.

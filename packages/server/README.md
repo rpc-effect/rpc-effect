@@ -171,7 +171,7 @@ const { handler } = await toWebHandler(appRouter, {
 });
 ```
 
-For a Node process use `runServer` / `serve` from `@rpc-effect/server/node` ([Node server](#node-server--effect-trpcservernode));
+For a Node process use `runServer` / `serve` from `@rpc-effect/server/node` ([Node server](#node-server--rpc-effectservernode));
 for auth see [Middleware and auth context](#middleware-and-auth-context).
 
 **Invariants**

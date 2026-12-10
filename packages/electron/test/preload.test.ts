@@ -20,16 +20,16 @@ describe('installPreloadBridge', () => {
     const window = new FakeWindow();
     const { calls, ipcRenderer } = recorder();
     const uninstall = installPreloadBridge({ ipcRenderer, window });
-    const connect = { type: connectMessageType, channel: 'effect-trpc' };
+    const connect = { type: connectMessageType, channel: 'rpc-effect' };
     window.postMessage(connect, '*', [port()]);
     window.postMessage({ type: connectMessageType, channel: 'other' }, '*', [port()]);
-    window.postMessage({ type: 'something-else', channel: 'effect-trpc' }, '*', [port()]);
+    window.postMessage({ type: 'something-else', channel: 'rpc-effect' }, '*', [port()]);
     window.postMessage(connect, '*', []);
     window.postMessage(connect, '*', [port(), port()]);
     window.dispatch({ data: connect, ports: [port()], source: { iframe: true } });
     await tick();
     expect(calls).toEqual([
-      { channel: 'effect-trpc', message: { type: connectMessageType }, ports: 1 },
+      { channel: 'rpc-effect', message: { type: connectMessageType }, ports: 1 },
     ]);
     uninstall();
     expect(window.listenerCount).toBe(0);

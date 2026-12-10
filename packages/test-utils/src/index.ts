@@ -1,5 +1,5 @@
 /**
- * Public entry of `@rpc-effect/test-utils`: test harnesses and vitest helpers for effect-trpc
+ * Public entry of `@rpc-effect/test-utils`: test harnesses and vitest helpers for rpc-effect
  * routers.
  *
  * `testServerAndClient` / `withTestServer` run a router on a real Node HTTP server,

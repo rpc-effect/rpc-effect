@@ -1,7 +1,7 @@
 /**
  * The `useSubscription` React hook for subscription procedures.
  *
- * It is the effect-trpc counterpart of tRPC's `useSubscription`: it takes the result of
+ * It is the rpc-effect counterpart of tRPC's `useSubscription`: it takes the result of
  * `rpc.<subscription>.subscriptionOptions(...)`, subscribes while the component is mounted,
  * restarts when the input changes and exposes a status union (`idle` / `connecting` / `pending` /
  * `error`) with the last element as `data`. Only fields the component reads trigger re-renders.

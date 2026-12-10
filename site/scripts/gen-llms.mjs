@@ -212,7 +212,7 @@ function collectPackages() {
 
 function buildLlmsIndex(groups, packages) {
   const lines = [
-    '# effect-trpc (@rpc-effect/*)',
+    '# rpc-effect (@rpc-effect/*)',
     '',
     '> End-to-end type-safe, tRPC-style RPC for Effect v4 (`effect/rpc`), with TanStack React Query and adapters for Next.js, TanStack Start, Electron and schema codegen.',
     '',
@@ -260,7 +260,7 @@ function buildLlmsIndex(groups, packages) {
 
 function buildLlmsFull(groups, packages) {
   const parts = [
-    '# effect-trpc (@rpc-effect/*) — Complete Documentation',
+    '# rpc-effect (@rpc-effect/*) — Complete Documentation',
     '',
     `Source: ${SITE_URL}`,
     '',

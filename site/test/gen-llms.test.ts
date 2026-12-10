@@ -41,7 +41,7 @@ beforeAll(() => {
   if (!existsSync(join(repo, 'site', 'api', 'index.md'))) {
     execFileSync(process.execPath, [apiGen], { cwd: repo, stdio: 'pipe' });
   }
-  out = mkdtempSync(join(tmpdir(), 'effect-trpc-llms-'));
+  out = mkdtempSync(join(tmpdir(), 'rpc-effect-llms-'));
   runLlmsGen(out);
 });
 
@@ -51,7 +51,7 @@ afterAll(() => {
 
 describe('gen-llms', () => {
   it('refuses to clear a foreign llms/ folder it did not create', () => {
-    const foreign = mkdtempSync(join(tmpdir(), 'effect-trpc-llms-foreign-'));
+    const foreign = mkdtempSync(join(tmpdir(), 'rpc-effect-llms-foreign-'));
     const llmsDir = join(foreign, 'llms');
     mkdirSync(llmsDir);
     writeFileSync(join(llmsDir, 'keep.txt'), 'user data');
@@ -67,7 +67,7 @@ describe('gen-llms', () => {
 
   it('writes llms.txt indexing every package bundle, guide section and API page', () => {
     const index = readFileSync(join(out, 'llms.txt'), 'utf8');
-    expect(index).toContain('# effect-trpc (@rpc-effect/*)');
+    expect(index).toContain('# rpc-effect (@rpc-effect/*)');
     expect(index).toContain('/llms-full.txt');
     for (const pkg of expectedPackages) {
       expect(index).toContain(`/llms/${pkg}.txt`);
@@ -97,7 +97,7 @@ describe('gen-llms', () => {
     ['DOCS_BASE', { DOCS_URL: 'https://example.com', DOCS_BASE: '/docs/' }],
     ['both', { DOCS_URL: 'https://example.com/docs', DOCS_BASE: '/docs/' }],
   ])('resolves links under a docs subpath set by %s', (_name, docsEnv) => {
-    const prefixed = mkdtempSync(join(tmpdir(), 'effect-trpc-llms-prefix-'));
+    const prefixed = mkdtempSync(join(tmpdir(), 'rpc-effect-llms-prefix-'));
     try {
       runLlmsGen(prefixed, docsEnv);
       const full = readFileSync(join(prefixed, 'llms-full.txt'), 'utf8');

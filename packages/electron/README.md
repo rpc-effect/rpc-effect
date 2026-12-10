@@ -1,7 +1,7 @@
 # @rpc-effect/electron
 
 Typed RPC between Electron's main process and its renderers for
-[effect-trpc](../../README.md) routers. Effect RPC runs over a `MessagePort` per renderer: the
+[rpc-effect](../../README.md) routers. Effect RPC runs over a `MessagePort` per renderer: the
 renderer opens a `MessageChannel`, the preload script hands one end to the main process, and the
 main process serves the router on it. Queries, mutations, subscriptions (with backpressure),
 typed `Schema.TaggedError` failures, `Schema.Class` instances and cancellation all work like over
@@ -66,11 +66,11 @@ from `src/types.ts`.
   renderers. The package never imports `electron` at runtime.
 - Required options: `ipcMain` (`MainRpcServer.*`), `handlers` providing every requirement
   (`MainRpcServer.run`), `ipcRenderer` (`installPreloadBridge`).
-- `channel` defaults to `"effect-trpc"` and must be identical on all three sides.
+- `channel` defaults to `"rpc-effect"` and must be identical on all three sides.
 - One `MessagePort` connection per client; a handler defect fails only its call.
 - `MainRpcServer.*` and `MessagePortServer.serve` take a `Router.Input` (router or router service
   class); requirement types are computed with `Router.Of<X>`, as for the equivalent router.
-- `x-effect-trpc-sender-id` is set by the main process; renderer values are replaced.
+- `x-rpc-effect-sender-id` is set by the main process; renderer values are replaced.
 - `rendererLink` fails calls after `connectTimeout` (default `10 seconds`) without an
   acknowledgement; `messagePortLink` has no timeout unless you pass one.
 
@@ -217,9 +217,9 @@ The client plugs into `@rpc-effect/tanstack-react-query` like any other link.
 ## How it works
 
 1. On its first call, `rendererLink()` creates a `MessageChannel` and posts `port2` to its own
-   window: `window.postMessage({ type: 'effect-trpc/connect', channel }, '*', [port2])`.
+   window: `window.postMessage({ type: 'rpc-effect/connect', channel }, '*', [port2])`.
 2. The preload bridge (in the isolated world) receives that message and forwards the port with
-   `ipcRenderer.postMessage(channel, { type: 'effect-trpc/connect' }, [port])`. It only forwards
+   `ipcRenderer.postMessage(channel, { type: 'rpc-effect/connect' }, [port])`. It only forwards
    messages whose `source` is the window itself (not an iframe) and whose `channel` matches.
 3. `MainRpcServer` listens with `ipcMain.on(channel, ...)`. Each `MessagePortMain` it receives
    becomes one Effect RPC client connection, and frames are JSON strings.
@@ -242,7 +242,7 @@ bridge is missing or the channel differs), calls fail with `RpcTransportError` i
 - Any script running in the page can open a connection, just like any script can call a tRPC
   endpoint. Treat procedures as a public API: validate input with schemas and authorize in
   handlers or middleware.
-- `MainRpcServer` sets the `x-effect-trpc-sender-id` request header to the renderer's
+- `MainRpcServer` sets the `x-rpc-effect-sender-id` request header to the renderer's
   `webContents.id`. A renderer cannot spoof this header because the server replaces it. Read it
   with `MainRpcServer.senderId(headers)` in a handler or middleware.
 - `authorize: (event) => boolean` rejects connections, for example by origin:

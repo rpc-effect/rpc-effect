@@ -1,11 +1,11 @@
-// The command (`effect-trpc-codegen`), the warm generator used by `--watch`, and the Vite plugin.
+// The command (`rpc-effect-codegen`), the warm generator used by `--watch`, and the Vite plugin.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createGenerator, runCommand } from '../src/index.js';
 import type { CommandIO } from '../src/index.js';
 import type { UnpluginBuildContext, UnpluginContextMeta } from 'unplugin';
-import { effectTrpcCodegenLoader } from '../src/loader.js';
+import { rpcEffectCodegenLoader } from '../src/loader.js';
 import { codegenUnpluginFactory, unplugin } from '../src/unplugin.js';
 import { copyFixture, removeDir } from './helpers.js';
 
@@ -53,7 +53,7 @@ describe('runCommand', () => {
     expect(runCommand([], io(dir))).toBe(2);
     const help = io(dir);
     expect(runCommand(['--help'], help)).toBe(0);
-    expect(help.lines[0]).toMatch(/^out: Usage: effect-trpc-codegen/);
+    expect(help.lines[0]).toMatch(/^out: Usage: rpc-effect-codegen/);
   });
 });
 
@@ -133,7 +133,7 @@ describe('codegenUnpluginFactory (the hooks behind every bundler entry)', () => 
     const dir = fixture('bad');
     const plugin = hooks(dir, 'webpack');
     expect(() => call(plugin.buildStart, buildContext())).toThrow(
-      /effect-trpc-codegen:\n.*router\.ts:\d+/,
+      /rpc-effect-codegen:\n.*router\.ts:\d+/,
     );
     call(plugin.buildEnd, buildContext());
   });
@@ -206,16 +206,16 @@ describe('codegenUnpluginFactory (the hooks behind every bundler entry)', () => 
   it('the bundler entries are unplugin targets', () => {
     expect(typeof unplugin.vite).toBe('function');
     expect(typeof unplugin.webpack).toBe('function');
-    expect(unplugin.esbuild({ routers: [] }).name).toBe('effect-trpc-codegen');
+    expect(unplugin.esbuild({ routers: [] }).name).toBe('rpc-effect-codegen');
   });
 });
 
-describe('effectTrpcCodegenLoader (Turbopack / webpack loader)', () => {
+describe('rpcEffectCodegenLoader (Turbopack / webpack loader)', () => {
   it('regenerates, declares the project sources as dependencies and returns the module unchanged', () => {
     const dir = fixture('app');
     rmSync(path.join(dir, 'router.client.gen.ts'));
     const dependencies: Array<string> = [];
-    const out = effectTrpcCodegenLoader.call(
+    const out = rpcEffectCodegenLoader.call(
       {
         rootContext: dir,
         resourcePath: path.join(dir, 'router.ts'),
@@ -232,7 +232,7 @@ describe('effectTrpcCodegenLoader (Turbopack / webpack loader)', () => {
   it('throws the generator errors', () => {
     const dir = fixture('bad');
     expect(() =>
-      effectTrpcCodegenLoader.call(
+      rpcEffectCodegenLoader.call(
         { rootContext: dir, getOptions: () => ({ routers: ['router.ts'] }) },
         '',
       ),

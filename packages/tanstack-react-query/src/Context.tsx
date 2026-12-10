@@ -2,7 +2,7 @@
  * Creates the React context (provider + hooks) that hands a router's typed options proxy to
  * components.
  *
- * `createRpcContext<AppRouter>()` is the effect-trpc counterpart of tRPC's `createTRPCContext`: the
+ * `createRpcContext<AppRouter>()` is the rpc-effect counterpart of tRPC's `createTRPCContext`: the
  * returned `RpcProvider` builds one {@link createRpcOptionsProxy} proxy per `client` /
  * `queryClient` / `keyPrefix`, and `useRpc()` returns it so components can call
  * `useQuery(rpc.post.byId.queryOptions(...))` with the plain TanStack hooks. The `client` is a

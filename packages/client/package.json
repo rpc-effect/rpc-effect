@@ -1,7 +1,7 @@
 {
   "name": "@rpc-effect/client",
   "version": "0.1.0",
-  "description": "Type-safe Promise and Effect RPC client with HTTP, batch, WebSocket, and local links for effect-trpc",
+  "description": "Type-safe Promise and Effect RPC client with HTTP, batch, WebSocket, and local links for rpc-effect",
   "homepage": "https://effect-trpc-docs.vercel.app",
   "bugs": {
     "url": "https://github.com/rpc-effect/rpc-effect/issues"

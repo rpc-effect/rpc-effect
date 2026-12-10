@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The `effect-trpc-codegen` binary (see `runCommand`).
+ * The `rpc-effect-codegen` binary (see `runCommand`).
  *
  * @since 0.1.0
  */

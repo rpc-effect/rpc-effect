@@ -147,7 +147,7 @@ export interface RscHelpersOptions<P extends string | undefined = undefined> {
    * The client component that decodes and hydrates the state. In a real App Router app pass the
    * `HydrationBoundary` exported by your `'use client'` module (see `createNextRpcClient`): a
    * server component can only render client components that come from a `'use client'` module.
-   * Defaults to the effect-trpc `HydrationBoundary` of the router (fine outside RSC, e.g. tests).
+   * Defaults to the rpc-effect `HydrationBoundary` of the router (fine outside RSC, e.g. tests).
    */
   readonly HydrationBoundary?: HydrationBoundaryComponent | undefined;
   /** Options passed to the Schema-aware `dehydrate`. */

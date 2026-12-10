@@ -59,7 +59,7 @@ const generatorFor = (root: string, project: string, routers: ReadonlyArray<stri
  *
  * - It runs when the router module is compiled, which happens only once something imports it:
  *   the server imports `router.gen.ts`, which imports the router module, so commit the generated
- *   modules (or run `effect-trpc-codegen` once) before the first build.
+ *   modules (or run `rpc-effect-codegen` once) before the first build.
  *
  * **Example** (next.config.ts with Turbopack: `const config: NextConfig = …`)
  *
@@ -84,7 +84,7 @@ const generatorFor = (root: string, project: string, routers: ReadonlyArray<stri
  * @category constructors
  * @since 0.1.0
  */
-export const effectTrpcCodegenLoader = function (
+export const rpcEffectCodegenLoader = function (
   this: CodegenLoaderContext & { readonly resourcePath?: string | undefined },
   source: string,
 ): string {
@@ -95,9 +95,8 @@ export const effectTrpcCodegenLoader = function (
     (this.resourcePath === undefined ? [] : [path.relative(root, this.resourcePath)]);
   const result = generatorFor(root, options.project ?? 'tsconfig.json', routers).run();
   if (this.addDependency !== undefined) for (const file of result.inputs) this.addDependency(file);
-  if (result.errors.length > 0)
-    throw new Error(`effect-trpc-codegen:\n${result.errors.join('\n')}`);
+  if (result.errors.length > 0) throw new Error(`rpc-effect-codegen:\n${result.errors.join('\n')}`);
   return source;
 };
 
-export default effectTrpcCodegenLoader;
+export default rpcEffectCodegenLoader;

@@ -1,5 +1,5 @@
 /**
- * TanStack React Query integration for effect-trpc routers: a port of `@trpc/tanstack-react-query`.
+ * TanStack React Query integration for rpc-effect routers: a port of `@trpc/tanstack-react-query`.
  *
  * `createRpcContext` / `createRpcOptionsProxy` give a typed options proxy that mirrors the router
  * and produces plain TanStack options (`useQuery(rpc.post.byId.queryOptions({ id }))`), with

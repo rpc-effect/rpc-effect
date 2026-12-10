@@ -1,5 +1,5 @@
 {
-  "name": "effect-trpc",
+  "name": "rpc-effect",
   "version": "0.0.0",
   "private": true,
   "type": "module",

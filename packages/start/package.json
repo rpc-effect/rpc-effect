@@ -1,7 +1,7 @@
 {
   "name": "@rpc-effect/start",
   "version": "0.1.0",
-  "description": "TanStack Start server route handler, isomorphic client, and loader helpers for effect-trpc",
+  "description": "TanStack Start server route handler, isomorphic client, and loader helpers for rpc-effect",
   "homepage": "https://effect-trpc-docs.vercel.app",
   "bugs": {
     "url": "https://github.com/rpc-effect/rpc-effect/issues"

@@ -1,6 +1,6 @@
 # Cancellation and timeouts
 
-Cancelling a call in effect-trpc cancels the work on the server: the handler's fiber is interrupted
+Cancelling a call in rpc-effect cancels the work on the server: the handler's fiber is interrupted
 and its finalizers run. This holds over every link.
 
 ## Promise API: `AbortSignal`

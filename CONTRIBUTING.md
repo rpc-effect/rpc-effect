@@ -1,4 +1,4 @@
-# Contributing to effect-trpc (`@rpc-effect/*`)
+# Contributing to rpc-effect (`@rpc-effect/*`)
 
 Thank you for your interest in contributing. This monorepo is built on Effect v4, TypeScript 7 (`tsgo`), Vite+ (`vp`), and Oxlint (`@effect/tsgo`).
 

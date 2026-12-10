@@ -1,6 +1,6 @@
 # Introduction
 
-effect-trpc is a tRPC-style RPC layer for [Effect](https://effect.website) v4. You declare
+rpc-effect is a tRPC-style RPC layer for [Effect](https://effect.website) v4. You declare
 procedures once, with Effect Schemas for the input, the output and the errors. The server
 implements them as Effects and Streams. Clients call them as Promises, as Effects, or through
 TanStack Query, and every call is typed end to end.
@@ -38,7 +38,7 @@ serialization formats, `RpcMiddleware`, `RpcTest`.
 
 ## How it maps
 
-| tRPC                                 | effect-trpc                                      | `effect/rpc` underneath               |
+| tRPC                                 | rpc-effect                                       | `effect/rpc` underneath               |
 | ------------------------------------ | ------------------------------------------------ | ------------------------------------- |
 | `t.procedure.input(z…).query(fn)`    | `query({ payload, success, error })` + a handler | `Rpc.make(tag, …)`                    |
 | `t.router({ … })`                    | `Router.make({ … })`                             | `RpcGroup.make(…)`, tag `"post.byId"` |

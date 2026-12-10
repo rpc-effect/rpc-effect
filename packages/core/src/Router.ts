@@ -671,7 +671,7 @@ type OutputCheck<V, S, Path extends string> = S extends {
     ? [RejectingSchemas<O, Current['Type']>] extends [never]
       ? unknown
       : {
-          readonly output: `the output schema of '${Path}' does not accept what its handler returns: the generated module is out of date, regenerate it (effect-trpc-codegen)`;
+          readonly output: `the output schema of '${Path}' does not accept what its handler returns: the generated module is out of date, regenerate it (rpc-effect-codegen)`;
         }
     : unknown
   : unknown;
@@ -720,7 +720,7 @@ type UncoveredByEach<
   : never;
 
 type FailureMessage<Path extends string, Tags extends string> = {
-  readonly defects: `the error schema of '${Path}' does not cover what its handler fails with (${Tags}): the generated module is out of date, regenerate it (effect-trpc-codegen)`;
+  readonly defects: `the error schema of '${Path}' does not cover what its handler fails with (${Tags}): the generated module is out of date, regenerate it (rpc-effect-codegen)`;
 };
 
 // With `defects` (the generator's statement of which failures it left untyped), every other
@@ -1715,7 +1715,7 @@ const childPath = (
  *
  * **When to use**
  *
- * `Router.make` is the entry point for every effect-trpc API; the other helpers are for code
+ * `Router.make` is the entry point for every rpc-effect API; the other helpers are for code
  * that inspects routers (adapters, client proxies, codecs).
  *
  * **Details**

@@ -30,7 +30,7 @@ pnpm add @rpc-effect/tanstack-react-query @rpc-effect/client @rpc-effect/core ef
 
 **Use this package when**
 
-- A React app calls an effect-trpc router through TanStack Query (`useQuery`, `useMutation`,
+- A React app calls an rpc-effect router through TanStack Query (`useQuery`, `useMutation`,
   `useInfiniteQuery`, `useSuspenseQuery`, ...) and you want typed `data`, typed `error` and typed
   query keys.
 - You prefetch on the server and hydrate on the client while keeping `Schema.Class` instances and

@@ -310,7 +310,7 @@ const defectMessage = (defect: unknown): string => {
  * **When to use**
  *
  * Use when you call an `effect/rpc` client (or `RpcTest.makeClient(router.group)`) directly and
- * want the same error a Promise client would reject with. The effect-trpc clients and the
+ * want the same error a Promise client would reject with. The rpc-effect clients and the
  * TanStack Query bridge already apply it.
  *
  * **Details**

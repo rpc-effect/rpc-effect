@@ -1,7 +1,7 @@
 # SSR hydration
 
 TanStack's `dehydrate` puts query data into the payload as it is. A `Post` instance becomes a plain
-object after `JSON.stringify`, and a `PostNotFound` loses its class. effect-trpc's hydration helpers
+object after `JSON.stringify`, and a `PostNotFound` loses its class. rpc-effect's hydration helpers
 encode the router's queries with the procedure's codecs on the server, and decode them on the
 client, so components render the same instances on both sides.
 

@@ -1,5 +1,5 @@
 /**
- * The renderer-process link: connects an effect-trpc client to `MainRpcServer`.
+ * The renderer-process link: connects an rpc-effect client to `MainRpcServer`.
  *
  * `rendererLink` opens a `MessageChannel` per client and hands one end to the main process
  * through the preload bridge (`installPreloadBridge`), then speaks `effect/rpc` over the other
@@ -23,7 +23,7 @@ const defaultConnectTimeout = '10 seconds';
  * @since 0.1.0
  */
 export interface RendererLinkOptions<Port = PortLike> extends MessagePortLinkOptions {
-  /** The IPC channel (must match the preload bridge and `MainRpcServer`). Default `"effect-trpc"`. */
+  /** The IPC channel (must match the preload bridge and `MainRpcServer`). Default `"rpc-effect"`. */
   readonly channel?: string | undefined;
   /** The window the preload bridge listens on. Defaults to `globalThis.window`. */
   readonly window?: WindowLike<Port> | undefined;
@@ -43,7 +43,7 @@ type ChannelGlobal<Port> = { readonly MessageChannel?: MessageChannelLike<Port> 
 /**
  * The renderer-side link. Every client (`createClient(router, { link: rendererLink() })`) opens
  * a `MessageChannel`, hands one end to the main process through the preload bridge
- * (`window.postMessage({ type: "effect-trpc/connect", channel }, "*", [port])`) and talks over
+ * (`window.postMessage({ type: "rpc-effect/connect", channel }, "*", [port])`) and talks over
  * the other end. `client.dispose()` closes the connection.
  *
  * **When to use**

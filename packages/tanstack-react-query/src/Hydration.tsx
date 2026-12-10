@@ -105,7 +105,7 @@ export interface HydrationHelpersOptions {
 }
 
 /**
- * Props of the effect-trpc `HydrationBoundary`: the same as TanStack's (`state`, `options`,
+ * Props of the rpc-effect `HydrationBoundary`: the same as TanStack's (`state`, `options`,
  * `queryClient`, `children`).
  *
  * @see {@link createHydrationHelpers}
@@ -145,7 +145,7 @@ interface EncodedMarker {
   readonly error?: 'exit' | 'infrastructure';
 }
 
-const markerKey = 'effectTrpc';
+const markerKey = 'rpcEffect';
 
 type MarkedQuery = DehydratedState['queries'][number] & {
   readonly [markerKey]?: EncodedMarker;
@@ -358,8 +358,8 @@ const ownerOf = (router: Router.Any, keyPrefix: string | undefined): Owner => ({
 
 /**
  * - `owned`: a query of the owner's router and prefix, encoded with its procedure's schemas.
- * - `foreign`: an effect-trpc query key of another prefix: another router's helpers own it.
- * - `other`: any other query (not an effect-trpc key, or not a query procedure of the router).
+ * - `foreign`: an rpc-effect query key of another prefix: another router's helpers own it.
+ * - `other`: any other query (not an rpc-effect key, or not a query procedure of the router).
  */
 type Ownership =
   | { readonly _tag: 'owned'; readonly info: ProcedureInfo; readonly type: EncodedMarker['type'] }
@@ -392,7 +392,7 @@ const ownership = (owner: Owner, queryKey: ReadonlyArray<unknown>): Ownership =>
  *   infinite queries, with `pageParams` encoded through the procedure's cursor payload schema so
  *   structured cursors and `undefined`/`null` survive JSON). Queries with other keys are
  *   dehydrated unchanged.
- * - Only queries with `options.keyPrefix` (default: none) belong to the router; effect-trpc
+ * - Only queries with `options.keyPrefix` (default: none) belong to the router; rpc-effect
  *   queries of another prefix are left out (that router's own `dehydrate` encodes them).
  * - Unless `dehydrateErrors: false`, failed queries of the router are included: typed errors are
  *   encoded as an `Exit`, `RpcDefect` / `RpcTransportError` / `RpcInterrupted` with their own

@@ -1,7 +1,7 @@
 {
   "name": "@rpc-effect/tanstack-react-query",
   "version": "0.1.0",
-  "description": "TanStack React Query options proxy, provider, subscription hooks, and Schema-aware hydration for effect-trpc",
+  "description": "TanStack React Query options proxy, provider, subscription hooks, and Schema-aware hydration for rpc-effect",
   "homepage": "https://effect-trpc-docs.vercel.app",
   "bugs": {
     "url": "https://github.com/rpc-effect/rpc-effect/issues"

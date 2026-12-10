@@ -143,7 +143,7 @@ export interface RpcRequestOptions {
  * @since 0.1.0
  */
 export interface RpcQueryBaseOptions {
-  /** effect-trpc request options (tRPC's `trpc` option). */
+  /** rpc-effect request options (tRPC's `trpc` option). */
   readonly rpc?: RpcRequestOptions | undefined;
 }
 
@@ -198,7 +198,7 @@ export type RpcQueryKey<TPrefixEnabled extends boolean = false> = TPrefixEnabled
   : RpcQueryKeyWithoutPrefix;
 
 /**
- * Any effect-trpc query key.
+ * Any rpc-effect query key.
  *
  * @category models
  * @since 0.1.0
@@ -232,7 +232,7 @@ export type RpcMutationKey<TPrefixEnabled extends boolean = false> = TPrefixEnab
   : RpcMutationKeyWithoutPrefix;
 
 /**
- * Any effect-trpc mutation key.
+ * Any rpc-effect mutation key.
  *
  * @category models
  * @since 0.1.0

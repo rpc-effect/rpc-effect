@@ -26,19 +26,19 @@ import { unplugin } from './unplugin.js';
  *
  * ```ts
  * import { build } from 'esbuild';
- * import { effectTrpcCodegen } from '@rpc-effect/codegen/esbuild';
+ * import { rpcEffectCodegen } from '@rpc-effect/codegen/esbuild';
  *
  * await build({
  *   entryPoints: ['src/main.ts'],
  *   bundle: true,
  *   outdir: 'dist',
- *   plugins: [effectTrpcCodegen({ routers: ['src/router.ts'] })],
+ *   plugins: [rpcEffectCodegen({ routers: ['src/router.ts'] })],
  * });
  * ```
  *
  * @category constructors
  * @since 0.1.0
  */
-export const effectTrpcCodegen = unplugin.esbuild;
+export const rpcEffectCodegen = unplugin.esbuild;
 
 export type { CodegenPluginOptions } from './unplugin.js';

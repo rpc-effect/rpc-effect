@@ -1,9 +1,9 @@
 ---
-name: verify-effect-trpc
-description: Use when selecting tests or verifying code, public API, toolchain, or documentation changes in this effect-trpc repository.
+name: verify-rpc-effect
+description: Use when selecting tests or verifying code, public API, toolchain, or documentation changes in this rpc-effect repository.
 ---
 
-# Verify effect-trpc
+# Verify rpc-effect
 
 Run commands from the repository root. Bootstrap with the root README's Toolchain section.
 Package exports resolve through `dist/`; build the workspace before standalone checks or tests.
