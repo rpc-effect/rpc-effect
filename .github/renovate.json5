@@ -1,0 +1,56 @@
+// Weekly dependency updates, grouped to keep PR noise low. Security updates (from GitHub
+// vulnerability alerts) bypass the schedule and arrive as soon as an advisory is published.
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: ['config:recommended', ':semanticCommits'],
+  schedule: ['before 6am on monday'],
+  timezone: 'Etc/UTC',
+  prConcurrentLimit: 10,
+  // Bump the ranges in the pnpm catalog (and package.json), not just the lockfile.
+  rangeStrategy: 'bump',
+  vulnerabilityAlerts: {
+    enabled: true,
+    schedule: ['at any time'],
+  },
+  packageRules: [
+    {
+      matchManagers: ['github-actions'],
+      semanticCommitType: 'chore',
+      semanticCommitScope: 'ci',
+      groupName: 'actions',
+    },
+    {
+      matchManagers: ['npm'],
+      semanticCommitType: 'chore',
+      semanticCommitScope: 'deps',
+    },
+    {
+      // Catch-all for non-major npm bumps; the named groups below take precedence.
+      matchManagers: ['npm'],
+      matchUpdateTypes: ['minor', 'patch'],
+      groupName: 'minor and patch',
+    },
+    {
+      // Effect packages share one release train.
+      matchManagers: ['npm'],
+      matchPackageNames: ['effect', '@effect/**'],
+      groupName: 'effect',
+    },
+    {
+      // vite-plus bundles oxlint, which @effect/tsgo must support; bump the toolchain together.
+      matchManagers: ['npm'],
+      matchPackageNames: ['vite-plus', '@effect/tsgo', 'typescript', '@typescript/**'],
+      groupName: 'toolchain',
+    },
+    {
+      matchManagers: ['npm'],
+      matchPackageNames: ['@tanstack/**'],
+      groupName: 'tanstack',
+    },
+    {
+      matchManagers: ['npm'],
+      matchPackageNames: ['react', 'react-dom', '@types/react', '@types/react-dom'],
+      groupName: 'react',
+    },
+  ],
+}
