@@ -3,7 +3,13 @@
  *
  * @since 0.1.0
  */
+import type { UnpluginInstance } from 'unplugin';
+
+import type { CodegenPluginOptions } from './unplugin.js';
 import { unplugin } from './unplugin.js';
+
+// `effectTrpcCodegen` is annotated: unplugin does not export the inferred plugin type
+// (`BunPlugin`), so the emitted declaration would name an undeclared type.
 
 /**
  * Creates the Bun plugin that keeps `router.gen.ts` / `router.client.gen.ts` of `routers` up
@@ -34,6 +40,6 @@ import { unplugin } from './unplugin.js';
  * @category constructors
  * @since 0.1.0
  */
-export const effectTrpcCodegen = unplugin.bun;
+export const effectTrpcCodegen: UnpluginInstance<CodegenPluginOptions, false>['bun'] = unplugin.bun;
 
 export type { CodegenPluginOptions } from './unplugin.js';
