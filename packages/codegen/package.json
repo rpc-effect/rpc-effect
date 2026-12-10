@@ -2,10 +2,20 @@
   "name": "@rpc-effect/codegen",
   "version": "0.1.0",
   "description": "Schema code generator, CLI, and bundler plugins for effect-trpc routers",
-  "homepage": "https://effect-trpc-docs.vercel.app",
+  "keywords": [
+    "cli",
+    "codegen",
+    "effect",
+    "rpc",
+    "trpc",
+    "typescript",
+    "vite-plugin"
+  ],
+  "homepage": "https://rpc-effect.vercel.app/guide/advanced/codegen",
   "bugs": {
     "url": "https://github.com/rpc-effect/rpc-effect/issues"
   },
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rpc-effect/rpc-effect.git",
@@ -105,7 +115,7 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
-    "typescript": "^7.0.2"
+    "typescript": ">=7.0.2 <7.1.0"
   },
   "engines": {
     "node": ">=22.18.0"

@@ -269,4 +269,5 @@ A class its package does not export from any import path is reported
 - No code transform: the plugins only write the generated modules. The client stays
   handler-free because it imports the generated client module, which works with every bundler
   and without one.
-- Requires TypeScript 7 (`typescript/unstable/sync`): a peer dependency.
+- Requires TypeScript 7.0.x (`typescript/unstable/sync`): a peer dependency pinned to `>=7.0.2 <7.1.0`,
+  because the unstable API can change in a minor release.

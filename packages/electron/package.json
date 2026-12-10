@@ -2,10 +2,20 @@
   "name": "@rpc-effect/electron",
   "version": "0.1.0",
   "description": "Electron main-process RPC server, preload bridge, and renderer MessagePort link for effect-trpc",
-  "homepage": "https://effect-trpc-docs.vercel.app",
+  "keywords": [
+    "effect",
+    "electron",
+    "ipc",
+    "messageport",
+    "rpc",
+    "trpc",
+    "typescript"
+  ],
+  "homepage": "https://rpc-effect.vercel.app/guide/frameworks/electron",
   "bugs": {
     "url": "https://github.com/rpc-effect/rpc-effect/issues"
   },
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rpc-effect/rpc-effect.git",
@@ -50,15 +60,16 @@
   "dependencies": {
     "@rpc-effect/client": "workspace:*",
     "@rpc-effect/core": "workspace:*",
-    "@rpc-effect/server": "workspace:*",
-    "effect": "catalog:"
+    "@rpc-effect/server": "workspace:*"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@rpc-effect/test-utils": "workspace:*",
+    "effect": "catalog:",
     "electron": "catalog:"
   },
   "peerDependencies": {
+    "effect": "catalog:",
     "electron": ">=30.0.0"
   },
   "engines": {

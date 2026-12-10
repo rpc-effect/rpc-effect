@@ -80,6 +80,12 @@ New or changed exports follow [`docs/jsdoc-style.md`](docs/jsdoc-style.md).
 | `@rpc-effect/test-utils`           | Shared test harness (real Node HTTP server + clients)                                                                                                                                                      |
 | `@rpc-effect/codegen`              | Schema generator for routers written without `.output` / `.error`: server overlay (`router.gen.ts`), handler-free client contract (`router.client.gen.ts`), CLI and Vite plugin                            |
 
+Install `effect` (`^4.2.1`) yourself: every package except `@rpc-effect/codegen` lists it as a peer
+dependency, so the app holds one Effect instance. The packages are ESM-only (no CommonJS `require`
+export condition); CommonJS code on Node ≥ 22.18 can still load them with `require()`, which loads
+ES modules. All packages share one version and are MIT licensed. See the
+[installation guide](https://rpc-effect.vercel.app/guide/installation) for the commands and peers per package.
+
 ## Toolchain
 
 This repository uses [Vite+](https://viteplus.dev) (`vp`) as the single toolchain entry point,

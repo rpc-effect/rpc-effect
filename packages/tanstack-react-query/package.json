@@ -2,10 +2,20 @@
   "name": "@rpc-effect/tanstack-react-query",
   "version": "0.1.0",
   "description": "TanStack React Query options proxy, provider, subscription hooks, and Schema-aware hydration for effect-trpc",
-  "homepage": "https://effect-trpc-docs.vercel.app",
+  "keywords": [
+    "effect",
+    "react",
+    "react-query",
+    "rpc",
+    "tanstack-query",
+    "trpc",
+    "typescript"
+  ],
+  "homepage": "https://rpc-effect.vercel.app/guide/react-query/setup",
   "bugs": {
     "url": "https://github.com/rpc-effect/rpc-effect/issues"
   },
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rpc-effect/rpc-effect.git",
@@ -34,8 +44,7 @@
   },
   "dependencies": {
     "@rpc-effect/client": "workspace:*",
-    "@rpc-effect/core": "workspace:*",
-    "effect": "catalog:"
+    "@rpc-effect/core": "workspace:*"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
@@ -46,12 +55,14 @@
     "@testing-library/react": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "effect": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.100.0",
+    "effect": "catalog:",
     "react": ">=18.2.0"
   },
   "engines": {

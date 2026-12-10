@@ -2,10 +2,19 @@
   "name": "@rpc-effect/test-utils",
   "version": "0.1.0",
   "description": "Shared test harnesses for testing effect-trpc routers against real HTTP servers, fetch handlers, and callers",
-  "homepage": "https://effect-trpc-docs.vercel.app",
+  "keywords": [
+    "effect",
+    "rpc",
+    "testing",
+    "trpc",
+    "typescript",
+    "vitest"
+  ],
+  "homepage": "https://rpc-effect.vercel.app/guide/testing/harness",
   "bugs": {
     "url": "https://github.com/rpc-effect/rpc-effect/issues"
   },
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rpc-effect/rpc-effect.git",
@@ -33,14 +42,20 @@
     "test": "vp test"
   },
   "dependencies": {
-    "@effect/platform-node": "catalog:",
-    "@effect/vitest": "catalog:",
     "@rpc-effect/client": "workspace:*",
     "@rpc-effect/core": "workspace:*",
-    "@rpc-effect/server": "workspace:*",
+    "@rpc-effect/server": "workspace:*"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
     "effect": "catalog:"
   },
-  "devDependencies": {},
+  "peerDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "effect": "catalog:"
+  },
   "engines": {
     "node": ">=22.18.0"
   }

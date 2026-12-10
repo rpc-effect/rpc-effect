@@ -7,7 +7,7 @@ schemas, so values cross the wire as real `Post` instances and typed errors stay
 ## Install and run
 
 ```sh
-pnpm add -D @rpc-effect/codegen   # needs typescript@7 (a peer dependency)
+pnpm add -D @rpc-effect/codegen   # needs typescript 7.0.x (a peer dependency)
 
 pnpm effect-trpc-codegen src/router.ts            # once
 pnpm effect-trpc-codegen --watch src/router.ts    # next to the dev server

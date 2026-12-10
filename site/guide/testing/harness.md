@@ -4,7 +4,7 @@
 test covers routing, serialization, middleware and errors as production does.
 
 ```sh
-pnpm add -D @rpc-effect/test-utils @effect/vitest vitest
+pnpm add -D @rpc-effect/test-utils @effect/vitest @effect/platform-node vitest
 ```
 
 ## A server and clients, per test

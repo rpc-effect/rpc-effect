@@ -2,7 +2,19 @@
   "$schema": "https://unpkg.com/@changesets/config@4.1.0/schema.json",
   "changelog": ["@changesets/changelog-github", { "repo": "rpc-effect/rpc-effect" }],
   "commit": false,
-  "fixed": [],
+  "fixed": [
+    [
+      "@rpc-effect/core",
+      "@rpc-effect/server",
+      "@rpc-effect/client",
+      "@rpc-effect/tanstack-react-query",
+      "@rpc-effect/next",
+      "@rpc-effect/start",
+      "@rpc-effect/electron",
+      "@rpc-effect/test-utils",
+      "@rpc-effect/codegen"
+    ]
+  ],
   "linked": [],
   "access": "public",
   "baseBranch": "main",
