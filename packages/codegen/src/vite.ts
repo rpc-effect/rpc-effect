@@ -3,6 +3,7 @@
  *
  * @since 0.1.0
  */
+import type { CodegenPluginOptions } from './options.js';
 import { unplugin } from './unplugin.js';
 
 /**
@@ -21,6 +22,9 @@ import { unplugin } from './unplugin.js';
  * **Gotchas**
  *
  * - Paths are relative to `root` (default: the bundler root, else the working directory).
+ * - The result is typed `{ readonly name: string }`, which Vite's `plugins` accepts, rather than
+ *   Vite's `Plugin`: its declarations then load neither vite's nor unplugin's types, and a Vite
+ *   app type-checks them without `skipLibCheck`.
  *
  * **Example** (Vite config)
  *
@@ -36,6 +40,7 @@ import { unplugin } from './unplugin.js';
  * @category constructors
  * @since 0.1.0
  */
-export const rpcEffectCodegen = unplugin.vite;
+export const rpcEffectCodegen: (options: CodegenPluginOptions) => { readonly name: string } =
+  unplugin.vite;
 
-export type { CodegenPluginOptions } from './unplugin.js';
+export type { CodegenPluginOptions } from './options.js';

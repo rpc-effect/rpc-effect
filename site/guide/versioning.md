@@ -79,18 +79,18 @@ major (before 1.0: the next minor).
 
 ## Supported versions
 
-| Dependency                                        | Supported                 | Notes                                                                        |
-| ------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------- |
-| Node.js                                           | `>=22.18.0`               | the `engines` field of every package; CI runs Node 22 and 24                 |
-| `effect`                                          | `^4.2.1`                  | Effect v4 only; v3 (`@effect/rpc`, `@effect/platform`) is not supported      |
-| `@effect/platform-node`                           | `^4.0.1`                  | optional peer, only for `@rpc-effect/server/node`                            |
-| TypeScript (every package except codegen)         | 5.9 or newer              | the minimum `effect` 4 needs; the repository itself checks with TypeScript 7 |
-| TypeScript (`@rpc-effect/codegen`)                | `^7.0.2`, tested on 7.0.x | see below                                                                    |
-| React                                             | `>=18.2.0`                | `@rpc-effect/tanstack-react-query`, `next`, `start`                          |
-| `@tanstack/react-query`                           | `^5.100.0`                |                                                                              |
-| Next.js                                           | `>=15.0.0`                | `@rpc-effect/next`                                                           |
-| `@tanstack/react-start`, `@tanstack/react-router` | `>=1.150.0`               | `@rpc-effect/start`                                                          |
-| Electron                                          | `>=30.0.0`                | `@rpc-effect/electron`                                                       |
+| Dependency                                        | Supported        | Notes                                                                        |
+| ------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------- |
+| Node.js                                           | `>=22.19.0`      | the `engines` field of every package; CI runs Node 22 and 24                 |
+| `effect`                                          | `^4.2.1`         | Effect v4 only; v3 (`@effect/rpc`, `@effect/platform`) is not supported      |
+| `@effect/platform-node`                           | `^4.2.1`         | optional peer, only for `@rpc-effect/server/node`                            |
+| TypeScript (every package except codegen)         | 5.9 or newer     | the minimum `effect` 4 needs; the repository itself checks with TypeScript 7 |
+| TypeScript (`@rpc-effect/codegen`)                | `>=7.0.2 <7.1.0` | see below                                                                    |
+| React                                             | `>=18.2.0`       | `@rpc-effect/tanstack-react-query`, `next`, `start`                          |
+| `@tanstack/react-query`                           | `^5.100.0`       |                                                                              |
+| Next.js                                           | `>=15.0.0`       | `@rpc-effect/next`; 16.2 or newer when the app uses TypeScript 7 (below)     |
+| `@tanstack/react-start`, `@tanstack/react-router` | `>=1.150.0`      | `@rpc-effect/start`                                                          |
+| Electron                                          | `>=30.0.0`       | `@rpc-effect/electron`                                                       |
 
 The ranges are the `peerDependencies` and `engines` of the published packages. CI runs the test
 suites against the versions in the lockfile and against the floor of each range.
@@ -98,6 +98,12 @@ suites against the versions in the lockfile and against the floor of each range.
 `@rpc-effect/codegen` reads your handler types through TypeScript 7's `typescript/unstable/*`
 API. That API can change in any TypeScript release, so each codegen release is tested against
 TypeScript 7.0.x: treat a newer TypeScript as untested until a codegen release says otherwise.
+
+A Next.js app on TypeScript 7 (which codegen needs) needs Next.js 16.2 or newer. Earlier
+releases load `next.config.ts` and the `tsconfig.json` `paths` through TypeScript's JavaScript API,
+which TypeScript 7 does not provide: `next build` fails with `Failed to transpile "next.config.ts"`
+(seen on 15.5 and 16.1) or cannot resolve `@/…` imports (15.0). An app on an older Next.js stays on
+TypeScript 5.9 or 6, without codegen.
 
 ::: warning Gotchas
 

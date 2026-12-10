@@ -25,7 +25,7 @@ The package helper builds the workspace and checks formatting, lint with warning
 repository types, then runs the selected package's runtime tests, type tests, and JSDoc examples.
 It does not run downstream packages' tests. Use `pnpm ready` for changes to shared behavior.
 `node scripts/verify-toolchain.mjs` delegates to that full sequence.
-CI also runs the tests on Node 22.18 (the `engines` floor), codegen and electron on macOS and
+CI also runs the tests on Node 22.19 (the `engines` floor), codegen and electron on macOS and
 Windows, the peer floors and the packed-tarball smoke test (`.github/workflows/ci.yml`).
 
 For framework example behavior, also run the affected app's `example:test` script. Read

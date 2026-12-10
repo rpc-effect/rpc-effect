@@ -82,7 +82,7 @@ New or changed exports follow [`docs/jsdoc-style.md`](docs/jsdoc-style.md).
 
 Install `effect` (`^4.2.1`) yourself: every package except `@rpc-effect/codegen` lists it as a peer
 dependency, so the app holds one Effect instance. The packages are ESM-only (no CommonJS `require`
-export condition); CommonJS code on Node ≥ 22.18 can still load them with `require()`, which loads
+export condition); CommonJS code on Node ≥ 22.19 can still load them with `require()`, which loads
 ES modules. All packages share one version and are MIT licensed. See the
 [installation guide](https://rpc-effect.vercel.app/guide/installation) for the commands and peers per package.
 
@@ -93,7 +93,7 @@ TypeScript 7 (`tsgo`) for type-checking, Oxlint (type-aware via tsrs, plus the E
 [`@effect/tsgo`](https://github.com/Effect-TS/tsgo)) for linting and Oxfmt for formatting. `pnpm check`
 runs `effect-tsgo vp check`, which loads the Effect-patched Oxlint binding; plain `vp check` cannot
 load the `effecttsgo` plugin. Development and CI use Node 24 from `.nvmrc`; the library supports
-Node ≥ 22.18. Use the exact pnpm version in `packageManager` in `package.json`.
+Node ≥ 22.19. Use the exact pnpm version in `packageManager` in `package.json`.
 
 On a fresh checkout, activate Node with `nvm use` if using nvm, then run the install and build
 below. Cross-package imports resolve through `dist/`, so build before type-aware checks or tests.

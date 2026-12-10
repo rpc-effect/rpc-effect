@@ -39,6 +39,8 @@ const corsHeaders = (origin: string): Record<string, string> => ({
   'access-control-allow-methods': 'POST',
   // `content-type` is application/ndjson or application/json: a preflight always happens.
   'access-control-allow-headers': `content-type, authorization, ${PROTOCOL_VERSION_HEADER}`,
+  // The client reads it from a refused response to report `reason: "ProtocolVersionMismatch"`.
+  'access-control-expose-headers': PROTOCOL_VERSION_HEADER,
   vary: 'Origin',
 });
 

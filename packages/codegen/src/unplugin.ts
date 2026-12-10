@@ -10,25 +10,9 @@ import { createUnplugin } from 'unplugin';
 import type { UnpluginBuildContext, UnpluginFactory, UnpluginInstance } from 'unplugin';
 import { createGenerator } from './generate.js';
 import type { GenerateResult, Generator } from './generate.js';
+import type { CodegenPluginOptions } from './options.js';
 
-/**
- * Options of the codegen bundler plugins (every `@rpc-effect/codegen/<bundler>` entry and the
- * `/loader`).
- *
- * @category models
- * @since 0.1.0
- */
-export interface CodegenPluginOptions {
-  /** The router modules to generate for (relative to `root`). */
-  readonly routers: ReadonlyArray<string>;
-  /** The `tsconfig.json` of the routers (default: `tsconfig.json`, relative to `root`). */
-  readonly project?: string | undefined;
-  /**
-   * Base directory for `routers` and `project` (default: the bundler's root: Vite `root`, esbuild
-   * `absWorkingDir`, webpack / Rspack `context`; else `process.cwd()`).
-   */
-  readonly root?: string | undefined;
-}
+export type { CodegenPluginOptions } from './options.js';
 
 const NAME = 'rpc-effect-codegen';
 

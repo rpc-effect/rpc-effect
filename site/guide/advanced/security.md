@@ -40,7 +40,9 @@ a TanStack Start request middleware).
 Only configure CORS when the client really runs on another origin. List the allowed origins
 explicitly; never answer `Access-Control-Allow-Origin: *` together with credentials. Allow the
 headers the client sends: `content-type`, the headers of your `headers` option (`authorization`,
-...) and `x-rpc-effect-protocol`.
+...) and `x-rpc-effect-protocol`. Expose `x-rpc-effect-protocol` too
+(`Access-Control-Expose-Headers`): the client reads it from a refused response to report
+`ProtocolVersionMismatch`.
 
 <<< @/snippets/advanced/security.ts#cors
 

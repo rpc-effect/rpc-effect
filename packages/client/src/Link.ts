@@ -386,7 +386,9 @@ export interface HttpLinkOptions {
  * - `url` must be absolute `http:` / `https:`; a relative URL like `"/rpc"` throws when the link
  *   is created. In the browser use `new URL('/rpc', location.origin).href`.
  * - Cross-origin endpoints: the CORS preflight must allow the `x-rpc-effect-protocol` header
- *   (and `content-type`) in `Access-Control-Allow-Headers`.
+ *   (and `content-type`) in `Access-Control-Allow-Headers`, and expose it in
+ *   `Access-Control-Expose-Headers` so a version mismatch reports
+ *   `reason: "ProtocolVersionMismatch"`.
  *
  * **Example** (Calling a server with an auth header)
  *

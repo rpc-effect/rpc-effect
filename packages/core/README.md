@@ -551,7 +551,8 @@ query parameter of that name by `wsLink`, and in the connect message by Electron
 `rendererLink`. Servers check it with `checkProtocolVersion`: no version is accepted (curl,
 third-party callers), a different one is refused with HTTP `400`, and the client rejects with
 `RpcTransportError` whose `reason` is `"ProtocolVersionMismatch"` and whose `message` names both
-versions. A cross-origin client needs the header in the server's `Access-Control-Allow-Headers`.
+versions. A cross-origin client needs the header in the server's `Access-Control-Allow-Headers`
+and `Access-Control-Expose-Headers`; without the second, a mismatch is a `400` with no `reason`.
 
 ```ts
 import { Exit } from 'effect';

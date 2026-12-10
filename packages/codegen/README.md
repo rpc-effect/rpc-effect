@@ -134,7 +134,7 @@ Do not use it for routers whose procedures all have `.output(...)` (nothing to i
 | Import path                | Exports                                                                                                                                              | Source                              |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | `@rpc-effect/codegen`      | `generate`, `createGenerator`, `runCommand`; types `GenerateOptions`, `GenerateResult`, `GeneratedFile`, `ProcedureReport`, `Generator`, `CommandIO` | `src/generate.ts`, `src/command.ts` |
-| `@rpc-effect/codegen/vite` | `rpcEffectCodegen`; types `CodegenPlugin`, `CodegenPluginOptions`, `CodegenPluginContext`                                                            | `src/vite.ts`                       |
+| `@rpc-effect/codegen/vite` | `rpcEffectCodegen` (returns `{ readonly name: string }`, so the declarations load no unplugin types); type `CodegenPluginOptions`                    | `src/vite.ts`, `src/options.ts`     |
 | bin `rpc-effect-codegen`   | `[--project tsconfig.json] [--watch \| --check] <router.ts>...`                                                                                      | `src/cli.ts`                        |
 
 **Golden path**

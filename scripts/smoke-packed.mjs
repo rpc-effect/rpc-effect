@@ -6,6 +6,9 @@
 // add (versions from the pnpm-workspace.yaml catalog), then imports every `exports` subpath from
 // a Node ESM script and type-checks the same imports with `tsc --noEmit` (TypeScript 7). `electron`
 // is left out on purpose: it is an optional peer that no entry point imports at runtime.
+// npm installs with `--engine-strict`: run on the `engines` floor, it fails when a dependency needs
+// a newer Node than the packages declare. The Vite plugin entry is type-checked on its own with no
+// error filter: a Vite app has none of the other bundlers' types that unplugin's declarations import.
 import { spawnSync } from 'node:child_process';
 import {
   existsSync,
@@ -152,7 +155,11 @@ if (failed) process.exit(1);
 );
 
 // No lifecycle scripts: nothing the smoke test imports needs a postinstall binary.
-run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', '--loglevel=error'], project);
+run(
+  'npm',
+  ['install', '--engine-strict', '--no-audit', '--no-fund', '--ignore-scripts', '--loglevel=error'],
+  project,
+);
 run('node', ['smoke.mjs'], project);
 
 // `skipLibCheck` stays off so our declaration files are checked, but unplugin's declarations import
@@ -181,6 +188,27 @@ if (tsc.status !== 0 && (errors.length > 0 || !diagnostics.some((line) => /error
   );
   process.exit(1);
 }
+
+// `@rpc-effect/codegen/vite` alone, every diagnostic counts (see the header).
+writeFileSync(
+  join(project, 'vite-plugin.ts'),
+  `import { rpcEffectCodegen } from '@rpc-effect/codegen/vite';\n\nexport const plugin = rpcEffectCodegen({ routers: ['src/router.ts'] });\n`,
+);
+writeFileSync(
+  join(project, 'tsconfig.vite.json'),
+  `${JSON.stringify({ extends: './tsconfig.json', compilerOptions: { types: [] }, include: ['vite-plugin.ts'] }, null, 2)}\n`,
+);
+run(
+  process.execPath,
+  [
+    join(project, 'node_modules', 'typescript', 'bin', 'tsc'),
+    '-p',
+    'tsconfig.vite.json',
+    '--pretty',
+    'false',
+  ],
+  project,
+);
 
 if (keep) {
   process.stdout.write(`\nkept ${root}\n`);
