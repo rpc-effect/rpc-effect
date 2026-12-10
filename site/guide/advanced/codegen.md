@@ -7,11 +7,11 @@ schemas, so values cross the wire as real `Post` instances and typed errors stay
 ## Install and run
 
 ```sh
-pnpm add -D @rpc-effect/codegen   # needs typescript@7 (a peer dependency)
+pnpm add -D @rpc-effect/codegen   # needs typescript 7.0.x (a peer dependency)
 
-pnpm effect-trpc-codegen src/router.ts            # once
-pnpm effect-trpc-codegen --watch src/router.ts    # next to the dev server
-pnpm effect-trpc-codegen --check src/router.ts    # in CI: fails when the output is stale
+pnpm rpc-effect-codegen src/router.ts            # once
+pnpm rpc-effect-codegen --watch src/router.ts    # next to the dev server
+pnpm rpc-effect-codegen --check src/router.ts    # in CI: fails when the output is stale
 ```
 
 `--project <tsconfig.json>` picks the TypeScript project (default `tsconfig.json`).
@@ -33,9 +33,9 @@ regenerates.
 
 ```ts
 // vite.config.ts
-import { effectTrpcCodegen } from '@rpc-effect/codegen/vite';
+import { rpcEffectCodegen } from '@rpc-effect/codegen/vite';
 
-export default { plugins: [effectTrpcCodegen({ routers: ['src/router.ts'] })] };
+export default { plugins: [rpcEffectCodegen({ routers: ['src/router.ts'] })] };
 ```
 
 Turbopack runs webpack loaders, not plugins. Apply the loader to the router module:
@@ -60,7 +60,7 @@ export default config;
 ```
 
 The loader runs when Turbopack compiles the router module, which needs the generated modules to
-exist already: commit them, or run `effect-trpc-codegen` once before the first build.
+exist already: commit them, or run `rpc-effect-codegen` once before the first build.
 
 ## What it writes
 
@@ -81,7 +81,7 @@ For `router.ts`, two modules next to it:
   tags, middleware and schemas, and no handlers. It never imports the router module, so handler
   code and server-only imports (database clients, secrets) stay out of client bundles, with any
   bundler or none. A compile-time check in it fails with `router.client.gen.ts is out of date:
-  run effect-trpc-codegen` when it no longer matches the server router. Procedure annotations
+  run rpc-effect-codegen` when it no longer matches the server router. Procedure annotations
   ([`.annotate`](../server/middleware#metadata-with-annotate)) are server-side metadata: this module
   omits them and `router.gen.ts` keeps them.
 
@@ -97,7 +97,7 @@ The generated modules are a snapshot of the handler types. Three checks catch a 
   does not name (`the error schema of 'create' does not cover what its handler fails with
   (Forbidden)`). `defects` is the list of `_tag`s the generator left as `RpcDefect` on purpose.
 - `router.client.gen.ts` stops compiling when it no longer matches the server router.
-- `effect-trpc-codegen --check` exits 1 when either module differs from a fresh run.
+- `rpc-effect-codegen --check` exits 1 when either module differs from a fresh run.
 
 The type checks cover what changes the wire contract. `--check` also catches changes that only
 show in the generated files (an error the handler no longer throws, output from a newer generator):

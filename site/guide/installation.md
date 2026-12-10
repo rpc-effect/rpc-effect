@@ -1,7 +1,9 @@
 # Installation
 
 Install `effect` and the packages for the parts of your app that need them. Every package depends
-on `@rpc-effect/core`, which depends on `effect`.
+on `@rpc-effect/core`, and every package except `@rpc-effect/codegen` lists `effect` as a peer
+dependency, so your app installs it once and all packages share that one Effect instance. All
+`@rpc-effect/*` packages are released together under one version.
 
 ## By job
 
@@ -39,7 +41,7 @@ pnpm add -D electron
 ```
 
 ```sh [Testing]
-pnpm add -D @rpc-effect/test-utils @effect/vitest vitest
+pnpm add -D @rpc-effect/test-utils @effect/vitest @effect/platform-node vitest
 ```
 
 ```sh [Codegen]
@@ -52,19 +54,24 @@ npm, yarn and bun work the same way.
 
 ## Peer dependencies
 
+Every package except `@rpc-effect/codegen` also peers on `effect` `^4.2.1`.
+
 | Package                            | Peers                                                                              |
 | ---------------------------------- | ---------------------------------------------------------------------------------- |
-| `@rpc-effect/server`               | `@effect/platform-node` `^4.0.1`, optional: only `@rpc-effect/server/node` uses it |
+| `@rpc-effect/server`               | `@effect/platform-node` `^4.2.1`, optional: only `@rpc-effect/server/node` uses it |
 | `@rpc-effect/tanstack-react-query` | `@tanstack/react-query` `^5.100.0`, `react` `>=18.2.0`                             |
 | `@rpc-effect/next`                 | the above plus `next` `>=15.0.0`                                                   |
 | `@rpc-effect/start`                | the above plus `@tanstack/react-start` and `@tanstack/react-router` `>=1.150.0`    |
 | `@rpc-effect/electron`             | `electron` `>=30.0.0`                                                              |
-| `@rpc-effect/codegen`              | `typescript` `^7.0.2`                                                              |
+| `@rpc-effect/test-utils`           | `@effect/vitest` and `@effect/platform-node` `^4.2.1`                              |
+| `@rpc-effect/codegen`              | `typescript` `>=7.0.2 <7.1.0` (it uses TypeScript 7's unstable API)                |
 
 ## TypeScript
 
-The packages are ESM with `.d.mts` types. Use `"moduleResolution": "Bundler"` or `"NodeNext"`
-and `"strict": true`. `exactOptionalPropertyTypes` is supported.
+The packages are ESM-only with `.d.mts` types: they have no CommonJS `require` export condition.
+CommonJS code on Node ≥ 22.18 can still load them with `require()`, which loads ES modules. Use
+`"moduleResolution": "Bundler"` or `"NodeNext"` and `"strict": true`. `exactOptionalPropertyTypes`
+is supported.
 
 Samples on this site import the router from `@/router` and its server implementation from
 `@/server`. In your app that is the module the server and the client share, under whatever path

@@ -31,7 +31,35 @@ afterEach(async () => {
   await Promise.all(handlers.splice(0).map((handler) => handler.dispose()));
 });
 
+/** One NDJSON `post.byId` request message. */
+const message = (id: string): string =>
+  `${JSON.stringify({ _tag: 'Request', id, tag: 'post.byId', payload: { id: 1 }, headers: [] })}\n`;
+
 describe('createStartHandler', () => {
+  test('passes maxBodySize and maxBatchSize to the server (413), on rewritten paths too', async () => {
+    const fixture = makeFixture();
+    const handler = createStartHandler(appRouter, {
+      handlers: fixture.handlers,
+      maxBodySize: 512,
+      maxBatchSize: 1,
+    });
+    handlers.push(handler);
+    expect((await handler({ request: request() })).status).toBe(200);
+    const big = await handler({
+      request: rpcRequest('http://x/api/rpc/post.byId', 'post.byId', { pad: 'x'.repeat(1000) }),
+    });
+    expect(big.status).toBe(413);
+    const batch = await handler({
+      request: new Request('http://x/api/rpc', {
+        method: 'POST',
+        headers: { 'content-type': 'application/ndjson' },
+        body: message('1') + message('2'),
+      }),
+    });
+    expect(batch.status).toBe(413);
+    expect(await batch.json()).toMatchObject({ _tag: 'BatchTooLarge' });
+  });
+
   test('answers { request } with an encoded success Exit (200)', async () => {
     const { handler } = make();
     const response = await handler({

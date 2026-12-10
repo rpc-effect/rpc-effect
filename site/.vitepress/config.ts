@@ -1,4 +1,4 @@
-// VitePress config for the effect-trpc reference site (deployed on Vercel).
+// VitePress config for the rpc-effect reference site (deployed on Vercel).
 import { defineConfig } from 'vitepress';
 
 import { sidebar } from './sidebar';
@@ -11,7 +11,7 @@ const base = process.env['DOCS_BASE'] ?? '/';
 
 export default defineConfig({
   base,
-  title: 'effect-trpc',
+  title: 'rpc-effect',
   description: 'End-to-end type-safe RPC for Effect v4, with TanStack Query and framework adapters',
   srcExclude: ['README.md'],
   cleanUrls: true,
@@ -23,7 +23,7 @@ export default defineConfig({
   },
   themeConfig: {
     logo: { light: '/logo.svg', dark: '/logo-dark.svg', alt: '' },
-    siteTitle: 'effect-trpc',
+    siteTitle: 'rpc-effect',
     nav: [
       {
         text: 'Guide',

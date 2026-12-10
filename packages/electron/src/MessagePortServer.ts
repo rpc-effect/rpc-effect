@@ -11,9 +11,9 @@
 import { Effect, Layer, Queue, Schema, Scope } from 'effect';
 import { RpcMessage, RpcSerialization, RpcServer } from 'effect/rpc';
 import type { Rpc, RpcGroup } from 'effect/rpc';
-import { Router } from '@rpc-effect/core';
+import { checkProtocolVersion, PROTOCOL_VERSION, Router } from '@rpc-effect/core';
 import type { Handlers } from '@rpc-effect/server';
-import { closePort, listen, post, readyFrame } from './internal/port.js';
+import { closePort, listen, post, readyFrame, refusedFrame } from './internal/port.js';
 import type { AnyPort } from './types.js';
 
 /**
@@ -43,6 +43,13 @@ export interface AttachOptions {
    * removes the client's header.
    */
   readonly headers?: Readonly<Record<string, string | undefined>> | undefined;
+  /**
+   * The rpc-effect protocol version the client stated (the `protocolVersion` of its connect
+   * message), since 0.2.0. A different version than the server's refuses the port: the client
+   * fails with `RpcTransportError` (`reason: "ProtocolVersionMismatch"`) and the port is closed.
+   * Omit it to accept the port (clients that state no version).
+   */
+  readonly protocolVersion?: string | number | undefined;
 }
 
 /**
@@ -62,7 +69,8 @@ export interface MessagePortServer {
   /**
    * Starts serving rpc requests received on `port` and returns its client id. When the port
    * closes (or the peer sends its close frame) the client is disconnected: its in-flight
-   * handlers and streams are interrupted. Closing the server's scope closes every port.
+   * handlers and streams are interrupted. Closing the server's scope closes every port. A port
+   * refused for its `protocolVersion` is closed at once; its id is never used.
    */
   readonly attach: (port: AnyPort, options?: AttachOptions) => Effect.Effect<number>;
 }
@@ -141,7 +149,7 @@ const withTrustedHeaders = (
  * **When to use**
  *
  * Use when you need full control over the `RpcServer` (your own `RpcGroup`, options or layer
- * wiring). Prefer {@link serve} to serve an effect-trpc router.
+ * wiring). Prefer {@link serve} to serve an rpc-effect router.
  *
  * **Details**
  *
@@ -268,6 +276,11 @@ const make = (
     const attach = (port: AnyPort, attachOptions: AttachOptions = {}): Effect.Effect<number> =>
       Effect.gen(function* () {
         const clientId = nextClientId++;
+        if (checkProtocolVersion(attachOptions.protocolVersion) !== undefined) {
+          post(port, refusedFrame(String(PROTOCOL_VERSION)));
+          closePort(port);
+          return clientId;
+        }
         const parser = serialization.makeUnsafe();
         const inbox = yield* Queue.unbounded<unknown>();
         // Frames are queued synchronously and processed in order by one fiber per port.

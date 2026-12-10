@@ -1,6 +1,6 @@
 # Known limits
 
-What effect-trpc does not do (yet), and what to do instead.
+What rpc-effect does not do (yet), and what to do instead.
 
 | Limit                                                               | Instead                                                              |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -20,6 +20,23 @@ What effect-trpc does not do (yet), and what to do instead.
 | A TanStack Start loader that throws loses the error's class         | `prefetchQuery` in the loader, narrow `query.error` in the component |
 | `@tanstack/react-router-ssr-query` is untested with Start hydration | avoid running rpc data through both serializers                      |
 | Next.js dev mode: HMR creates a new server per re-evaluation        | restart the dev server if a layer holds scarce resources             |
+
+## tRPC features without an equivalent
+
+Coming from tRPC, these have no counterpart. The [tRPC test parity table](https://github.com/rpc-effect/rpc-effect/blob/main/docs/trpc-test-parity.md)
+lists every tRPC test and why it does or does not apply.
+
+| tRPC feature                                                | Instead                                                                                                                                       |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server-sent events (`httpSubscriptionLink`)                 | subscriptions stream over `httpLink` (NDJSON over one POST) or `wsLink`                                                                       |
+| Subscription reconnect, `tracked()`, `lastEventId`          | `sub.reset()` on error; resume from your own cursor in the input (see the table above)                                                        |
+| `FormData` inputs and file uploads                          | payloads are Schema-encoded JSON: upload files to their own route or storage and pass the id; small binaries as `Schema.Uint8ArrayFromBase64` |
+| `responseMeta`                                              | `HttpContext.setHeader` / `appendHeader` / `setCookie` ([request, response, context](../server/http-context)); no status codes                |
+| `errorFormatter`                                            | put the fields clients need on your `Schema.TaggedError` classes; log with `onError`                                                          |
+| zod, valibot, yup, arktype and other validators             | Effect Schema only: write the payload as a `Schema`                                                                                           |
+| GET queries (`methodOverride`, HTTP caching of queries)     | every call is a POST: cache in TanStack Query, or put a GET route of your own in front                                                        |
+| Request de-duplication (`dedupeLink`)                       | TanStack Query de-duplicates queries by key                                                                                                   |
+| Express, Fastify, AWS Lambda and standalone HTTP/2 adapters | `toWebHandler` returns a fetch handler (`Request` → `Response`) most runtimes accept; `@rpc-effect/server/node` on Node                       |
 
 ## Defaults worth knowing
 

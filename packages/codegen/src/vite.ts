@@ -26,16 +26,16 @@ import { unplugin } from './unplugin.js';
  *
  * ```ts
  * // vite.config.ts
- * import { effectTrpcCodegen } from '@rpc-effect/codegen/vite';
+ * import { rpcEffectCodegen } from '@rpc-effect/codegen/vite';
  *
  * export default {
- *   plugins: [effectTrpcCodegen({ routers: ['src/router.ts'] })],
+ *   plugins: [rpcEffectCodegen({ routers: ['src/router.ts'] })],
  * };
  * ```
  *
  * @category constructors
  * @since 0.1.0
  */
-export const effectTrpcCodegen = unplugin.vite;
+export const rpcEffectCodegen = unplugin.vite;
 
 export type { CodegenPluginOptions } from './unplugin.js';

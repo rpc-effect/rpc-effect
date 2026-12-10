@@ -27,7 +27,7 @@ import type {
  *
  * **Details**
  *
- * - effect-trpc links do not reconnect, so a subscription goes `connecting` → `pending` and stays
+ * - rpc-effect links do not reconnect, so a subscription goes `connecting` → `pending` and stays
  *   there until it ends; `error` is always `null` here (failures go to `onError`).
  *
  * @category models

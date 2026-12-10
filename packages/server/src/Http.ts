@@ -10,14 +10,15 @@
  *
  * @since 0.1.0
  */
-import { Layer, ManagedRuntime } from 'effect';
-import type { Cause, Context, Effect } from 'effect';
+import { Effect, Layer, ManagedRuntime } from 'effect';
+import type { Cause, Context } from 'effect';
 import { HttpRouter } from 'effect/http';
 import type { Headers } from 'effect/http';
 import { RpcSerialization, RpcServer } from 'effect/rpc';
 import type { Rpc, RpcGroup } from 'effect/rpc';
 import { Router } from '@rpc-effect/core';
 import type { Handlers } from './Handlers.js';
+import { assertLimits, guardHttp, guardWebsocket } from './internal/guard.js';
 import { withHooks } from './internal/hooks.js';
 
 /**
@@ -99,10 +100,22 @@ export interface OnErrorInfo {
 /**
  * Options shared by the HTTP adapters (`layerHttp`, `toWebHandler`, `serve`, `runServer`).
  *
+ * **Details**
+ *
+ * - Every request is checked before a handler runs. A request whose `x-rpc-effect-protocol`
+ *   header names another protocol version is answered `400` (no header: accepted). With
+ *   `maxBodySize`, a larger body is answered `413`; with `maxBatchSize`, a request carrying more
+ *   calls is answered `413` too. Refusals carry a JSON body `{ _tag, message }`; the client
+ *   rejects the calls with `RpcTransportError` (`status`, and `reason` `"ProtocolVersionMismatch"`
+ *   or `"PayloadTooLarge"`).
+ *
  * **Gotchas**
  *
  * - `path` must match the URL path the requests arrive at; other paths answer `404`. Mounting
  *   the fetch handler at `app/api/rpc/route.ts` in Next.js needs `path: "/api/rpc"`.
+ * - No size limit applies unless you set one. Set `maxBodySize` (and `maxBatchSize` when clients
+ *   use `httpBatchLink`) on servers reachable from untrusted clients.
+ * - The limits apply to the HTTP protocol only; WebSocket messages are not limited here.
  *
  * @category options
  * @since 0.1.0
@@ -125,6 +138,18 @@ export interface ServerOptions {
    * ignored. See {@link OnErrorInfo}.
    */
   readonly onError?: ((error: OnErrorInfo) => Effect.Effect<void>) | undefined;
+  /**
+   * Maximum size of a request body in bytes (a positive integer); unlimited when unset (since
+   * 0.2.0). A larger `content-length` is answered `413` before the body is read; a body without
+   * one (chunked) is read up to the limit and refused as soon as it passes it.
+   */
+  readonly maxBodySize?: number | undefined;
+  /**
+   * Maximum number of calls in one HTTP request, i.e. one `httpBatchLink` batch (a positive
+   * integer); unlimited when unset (since 0.2.0). A request carrying more is answered `413`
+   * without running any of them. Keep `httpBatchLink`'s `maxItems` at or below it.
+   */
+  readonly maxBatchSize?: number | undefined;
 }
 
 /**
@@ -223,17 +248,34 @@ const layerHttpFor = <R extends Router.Any, LOut = never, LE = never, LR = never
   options: LayerHttpOptions<LOut, LE, LR> = {},
 ): Layer.Layer<never, LE, HttpRouter.HttpRouter | LR | Exclude<Handlers.Requirements<R>, LOut>> => {
   const protocol = options.protocol ?? 'http';
+  assertLimits('layerHttp', options);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `Router.Any` erases the group's rpcs on purpose; the return type below restores them via `Handlers.Requirements<R>`
   const hooks = withHooks(router.group as RpcGroup.RpcGroup<Rpc.Any>, options);
-  const server = RpcServer.layerHttp({
-    group: hooks.group,
-    path: options.path ?? defaultPath,
-    protocol,
+  const path = options.path ?? defaultPath;
+  // `RpcServer.layerHttp`, with the route handler wrapped in the request guards.
+  const transport = Layer.effect(RpcServer.Protocol)(
+    Effect.gen(function* () {
+      const httpRouter = yield* HttpRouter.HttpRouter;
+      if (protocol === 'websocket') {
+        const ws = yield* RpcServer.makeProtocolWithHttpEffectWebsocket;
+        yield* httpRouter.add('GET', path, guardWebsocket(ws.httpEffect));
+        return ws.protocol;
+      }
+      const serialization = yield* RpcSerialization.RpcSerialization;
+      const http = yield* RpcServer.makeProtocolWithHttpEffect();
+      yield* httpRouter.add('POST', path, guardHttp(http.httpEffect, serialization, options));
+      return http.protocol;
+    }),
+  );
+  const server = RpcServer.layer(hooks.group, {
     disableFatalDefects: true,
     disableTracing: options.disableTracing,
     spanPrefix: options.spanPrefix,
     concurrency: options.concurrency,
-  }).pipe(Layer.provide([serializationLayer(options.serialization), hooks.layer]));
+  }).pipe(
+    Layer.provide(transport),
+    Layer.provide([serializationLayer(options.serialization), hooks.layer]),
+  );
   return options.handlers === undefined ? server : server.pipe(Layer.provide(options.handlers));
 };
 
@@ -355,20 +397,30 @@ const toWebHandlerFor = async <R extends Router.Any, LE = never>(
   }) as Layer.Layer<never, never, HttpRouter.HttpRouter>;
   const web = HttpRouter.toWebHandler(app, { disableLogger: true });
   let disposed: Promise<void> | undefined;
+  let markDisposed!: () => void;
+  const whenDisposed = new Promise<void>((resolve) => {
+    markDisposed = resolve;
+  });
   const dispose = (): Promise<void> => {
-    disposed ??= web.dispose().finally(() => runtime.dispose());
+    disposed ??= web
+      .dispose()
+      .finally(() => runtime.dispose())
+      .finally(() => markDisposed());
     return disposed;
   };
   return {
-    // After dispose() the underlying handler would wait forever: answer 503 instead.
+    // After dispose() the underlying handler would wait forever: answer 503 instead. A request
+    // still in flight when dispose() finishes would never settle either: it is answered 503 too.
     handler: (request) =>
       disposed === undefined
-        ? web.handler(request)
-        : Promise.resolve(new Response('Server disposed', { status: 503 })),
+        ? Promise.race([web.handler(request), whenDisposed.then(disposedResponse)])
+        : Promise.resolve(disposedResponse()),
     dispose,
     [Symbol.asyncDispose]: dispose,
   };
 };
+
+const disposedResponse = (): Response => new Response('Server disposed', { status: 503 });
 
 /** `toWebHandler` for a router or a router service: normalises the input with `Router.from`. */
 const toWebHandlerFromInput = (
@@ -381,8 +433,9 @@ const toWebHandlerFromInput = (
 
 /**
  * Builds a fetch handler (`(request: Request) => Promise<Response>`) serving a router over HTTP,
- * for any fetch runtime: Next.js route handlers, TanStack Start server routes, Bun, Deno,
- * Cloudflare Workers, Hono, ...
+ * for any fetch runtime: Next.js route handlers, TanStack Start server routes, and other fetch
+ * servers (Bun, Deno, Cloudflare Workers, Hono). CI runs it on Node only; other runtimes are
+ * expected to work through the standard fetch API but are not tested.
  *
  * **When to use**
  *

@@ -1,11 +1,20 @@
 {
   "name": "@rpc-effect/server",
   "version": "0.1.0",
-  "description": "Effect v4 RPC handler layers, HTTP/fetch and Node adapters, middleware, and in-process caller for effect-trpc",
-  "homepage": "https://effect-trpc-docs.vercel.app",
+  "description": "Effect v4 RPC handler layers, HTTP/fetch and Node adapters, middleware, and in-process caller for rpc-effect",
+  "keywords": [
+    "effect",
+    "http",
+    "rpc",
+    "server",
+    "trpc",
+    "typescript"
+  ],
+  "homepage": "https://rpc-effect.vercel.app/guide/server/serving",
   "bugs": {
     "url": "https://github.com/rpc-effect/rpc-effect/issues"
   },
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rpc-effect/rpc-effect.git",
@@ -38,14 +47,15 @@
     "test": "vp test"
   },
   "dependencies": {
-    "@rpc-effect/core": "workspace:*",
-    "effect": "catalog:"
+    "@rpc-effect/core": "workspace:*"
   },
   "devDependencies": {
-    "@effect/platform-node": "catalog:"
+    "@effect/platform-node": "catalog:",
+    "effect": "catalog:"
   },
   "peerDependencies": {
-    "@effect/platform-node": "^4.0.1"
+    "@effect/platform-node": "catalog:",
+    "effect": "catalog:"
   },
   "peerDependenciesMeta": {
     "@effect/platform-node": {

@@ -11,7 +11,7 @@
  */
 
 /**
- * The default IPC channel (`"effect-trpc"`) on which the preload bridge hands a renderer's
+ * The default IPC channel (`"rpc-effect"`) on which the preload bridge hands a renderer's
  * `MessagePort` to the main process.
  *
  * **When to use**
@@ -45,10 +45,10 @@
  * @category utils
  * @since 0.1.0
  */
-export const defaultChannel = 'effect-trpc' as const;
+export const defaultChannel = 'rpc-effect' as const;
 
 /**
- * The `type` (`"effect-trpc/connect"`) of the handshake message the renderer posts to its own
+ * The `type` (`"rpc-effect/connect"`) of the handshake message the renderer posts to its own
  * window, and of the IPC message the preload bridge sends to the main process.
  *
  * **When to use**
@@ -58,11 +58,12 @@ export const defaultChannel = 'effect-trpc' as const;
  *
  * **Details**
  *
- * - `rendererLink` posts `{ type: connectMessageType, channel }` with one transferred port via
- *   `window.postMessage(message, '*', [port])`.
+ * - `rendererLink` posts `{ type: connectMessageType, channel, protocolVersion }` with one
+ *   transferred port via `window.postMessage(message, '*', [port])`.
  * - The bridge forwards the port with `ipcRenderer.postMessage(channel, { type:
- *   connectMessageType }, [port])`. `MainRpcServer` only reads the transferred port, not the
- *   message body.
+ *   connectMessageType, protocolVersion }, [port])`. `MainRpcServer` reads the transferred port
+ *   and `protocolVersion` (since 0.2.0): another version than its own is refused, a missing one
+ *   accepted.
  *
  * **Example** (A custom preload bridge with an origin check)
  *
@@ -76,10 +77,15 @@ export const defaultChannel = 'effect-trpc' as const;
  *   if (event.source !== window || location.protocol !== 'app:') return;
  *   const data: unknown = event.data;
  *   if (typeof data !== 'object' || data === null) return;
- *   const { type, channel } = data as { readonly type?: unknown; readonly channel?: unknown };
+ *   const { type, channel, protocolVersion } = data as {
+ *     readonly type?: unknown;
+ *     readonly channel?: unknown;
+ *     readonly protocolVersion?: unknown;
+ *   };
  *   const port = event.ports[0];
  *   if (type !== connectMessageType || channel !== defaultChannel || port === undefined) return;
- *   ipcRenderer.postMessage(defaultChannel, { type: connectMessageType }, [port]);
+ *   // forward the protocol version so the main process can refuse a mismatched renderer
+ *   ipcRenderer.postMessage(defaultChannel, { type: connectMessageType, protocolVersion }, [port]);
  * });
  * ```
  *
@@ -87,7 +93,7 @@ export const defaultChannel = 'effect-trpc' as const;
  * @category utils
  * @since 0.1.0
  */
-export const connectMessageType = 'effect-trpc/connect' as const;
+export const connectMessageType = 'rpc-effect/connect' as const;
 
 /**
  * A protocol frame: a string for JSON serializations, bytes for binary ones.

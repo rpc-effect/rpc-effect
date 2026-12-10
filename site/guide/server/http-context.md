@@ -1,6 +1,6 @@
 # Request, response and context
 
-tRPC hands every resolver a `ctx` built by `createContext(req, res)`. effect-trpc splits that up.
+tRPC hands every resolver a `ctx` built by `createContext(req, res)`. rpc-effect splits that up.
 `HttpContext` adds no requirement to a handler, so the same handlers still run under
 `createCaller`, `localLink`, Electron and tests. The services of a request context are handler
 requirements: over HTTP and under `createCaller` `Handlers.withContext` provides them, elsewhere

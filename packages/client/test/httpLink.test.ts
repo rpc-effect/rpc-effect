@@ -107,7 +107,11 @@ describe('httpLink options', () => {
       link: httpLink({ url: new URL(server.url), headers: () => ({ 'x-request': String(++n) }) }),
       headers: { 'x-user': 'rpc' },
     });
-    await expect(client.headers()).resolves.toEqual({ 'x-request': '1', 'x-user': 'rpc' });
+    await expect(client.headers()).resolves.toEqual({
+      'x-request': '1',
+      'x-user': 'rpc',
+      'x-rpc-effect-protocol': '1',
+    });
     await expect(client.whoami()).resolves.toBe('rpc');
     await expect(client.headers()).resolves.toMatchObject({ 'x-request': '3' });
     await client.dispose();

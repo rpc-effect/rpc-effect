@@ -1,5 +1,5 @@
 /**
- * The renderer-process link: connects an effect-trpc client to `MainRpcServer`.
+ * The renderer-process link: connects an rpc-effect client to `MainRpcServer`.
  *
  * `rendererLink` opens a `MessageChannel` per client and hands one end to the main process
  * through the preload bridge (`installPreloadBridge`), then speaks `effect/rpc` over the other
@@ -8,6 +8,7 @@
  * @since 0.1.0
  */
 import type { Link } from '@rpc-effect/client';
+import { PROTOCOL_VERSION } from '@rpc-effect/core';
 import { messagePortLink } from './MessagePortLink.js';
 import type { MessagePortLinkOptions } from './MessagePortLink.js';
 import { connectMessageType, defaultChannel } from './types.js';
@@ -23,7 +24,7 @@ const defaultConnectTimeout = '10 seconds';
  * @since 0.1.0
  */
 export interface RendererLinkOptions<Port = PortLike> extends MessagePortLinkOptions {
-  /** The IPC channel (must match the preload bridge and `MainRpcServer`). Default `"effect-trpc"`. */
+  /** The IPC channel (must match the preload bridge and `MainRpcServer`). Default `"rpc-effect"`. */
   readonly channel?: string | undefined;
   /** The window the preload bridge listens on. Defaults to `globalThis.window`. */
   readonly window?: WindowLike<Port> | undefined;
@@ -43,7 +44,7 @@ type ChannelGlobal<Port> = { readonly MessageChannel?: MessageChannelLike<Port> 
 /**
  * The renderer-side link. Every client (`createClient(router, { link: rendererLink() })`) opens
  * a `MessageChannel`, hands one end to the main process through the preload bridge
- * (`window.postMessage({ type: "effect-trpc/connect", channel }, "*", [port])`) and talks over
+ * (`window.postMessage({ type: "rpc-effect/connect", channel }, "*", [port])`) and talks over
  * the other end. `client.dispose()` closes the connection.
  *
  * **When to use**
@@ -62,6 +63,9 @@ type ChannelGlobal<Port> = { readonly MessageChannel?: MessageChannelLike<Port> 
  *   process (missing bridge, channel mismatch, server not started) calls fail with
  *   `RpcTransportError` instead of hanging.
  * - Works with `@rpc-effect/tanstack-react-query` like any other link.
+ * - The connect message carries `protocolVersion` (`PROTOCOL_VERSION` of `@rpc-effect/core`).
+ *   A main process on another version refuses the connection: calls reject with
+ *   `RpcTransportError` (`reason: "ProtocolVersionMismatch"`).
  *
  * **Gotchas**
  *
@@ -124,7 +128,11 @@ export const rendererLink = <Port = PortLike>(options: RendererLinkOptions<Port>
         throw new Error('rendererLink: no window / MessageChannel (pass them outside a renderer)');
       }
       const { port1, port2 } = new Channel();
-      const message: ConnectMessage = { type: connectMessageType, channel };
+      const message: ConnectMessage = {
+        type: connectMessageType,
+        channel,
+        protocolVersion: PROTOCOL_VERSION,
+      };
       target.postMessage(message, '*', [port2]);
       return port1;
     },

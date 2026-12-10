@@ -24,7 +24,7 @@ normalised with `Router.from`.
 
 **Use this package when**
 
-- you test an effect-trpc router end to end: real HTTP (`testServerAndClient`), the fetch
+- you test an rpc-effect router end to end: real HTTP (`testServerAndClient`), the fetch
   wire format without a port (`testWebHandler`) or in-process calls (`testCaller`);
 - you want `@effect/vitest` (`effectIt`) and `assertInstance` for values that crossed the wire.
 
@@ -94,6 +94,7 @@ describe('appRouter', () => {
 - `ctx.client` rejects with `ClientError<E> = E | RpcDefect | RpcTransportError | RpcInterrupted`; `ctx.effectClient` fails with `E | RpcTransportError` (server defects are defects).
 - Server, web handler and caller each build the handler layer separately: state created inside the layer is not shared between them.
 - Routers with `requiredForClient` middleware need the `middleware` option (client-side layers, also given to the caller).
+- `effect`, `@effect/vitest` and `@effect/platform-node` are peer dependencies: the test project installs them, so `effectIt` and the harness use the same Effect instance as the code under test.
 - `router` is a `Router.Input` (router or router service class); the result types use `Router.Of<X>`, so a service and the equivalent `Router.make` router give the same `ctx.client` / `ctx.caller` types. Annotate with `TestServerAndClient<Router.Of<typeof AppRouter>>`.
 
 **Common mistakes**
@@ -129,7 +130,7 @@ node scripts/verify-jsdoc.mjs test-utils
 ## Install
 
 ```bash
-pnpm add -D @rpc-effect/test-utils
+pnpm add -D @rpc-effect/test-utils @effect/vitest @effect/platform-node vitest
 ```
 
 ## Example (vitest)

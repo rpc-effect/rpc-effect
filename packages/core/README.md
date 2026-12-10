@@ -2,7 +2,7 @@
 
 tRPC-style routers and procedures for [Effect](https://effect.website) v4, compiled to a plain
 [`effect/rpc`](https://effect.website) `RpcGroup`. This package holds the shared, transport-free
-pieces of effect-trpc:
+pieces of rpc-effect:
 
 - **Procedure builders** — `query`, `mutation`, `subscription` — that describe a procedure with
   Effect Schemas (payload, success, error) and optional `RpcMiddleware`.
@@ -53,7 +53,8 @@ with `httpLink`), for React Query (`@rpc-effect/tanstack-react-query`) or for te
 | `@rpc-effect/core` | `Router` (`make`, `merge`, `from`, `fromService`, `buildService`, `getByPath`, `getRpc`, `isPath`, `childPath`, `isRouter`, `isService`; types `Router.Input`, `Router.Of`, `Router.Shape`, `Router.ServiceShape`, `Router.UnresolvedOutputs`, `Router.MatchingSchemas`), `RouterService` (`RouterService.Any`, `RouterService.Pure`, `RouterService.MakeError`, `RouterService.MakeServices`, `RouterService.WithSchemas`), `ProcedureInfo`, `inferRouterInputs` / `inferRouterOutputs` / `inferRouterErrors` | `src/Router.ts`                          |
 | `@rpc-effect/core` | `ProcedureKind` (annotation key + `"query" \| "mutation" \| "subscription"` type)                                                                                                                                                                                                                                                                                                                                                                                                                              | `src/ProcedureKind.ts`                   |
 | `@rpc-effect/core` | `HttpContext` (`request`, `setHeader`, `appendHeader`, `setCookie`)                                                                                                                                                                                                                                                                                                                                                                                                                                            | `src/HttpContext.ts`                     |
-| `@rpc-effect/core` | `ClientError`, `ClientInfrastructureError`, `RpcDefect`, `RpcTransportError`, `RpcInterrupted`, `causeToClientError`, `exitToClientError`, guards                                                                                                                                                                                                                                                                                                                                                              | `src/ClientError.ts`                     |
+| `@rpc-effect/core` | `ClientError`, `ClientInfrastructureError`, `RpcDefect`, `RpcTransportError` (`status`, `reason`), `RpcTransportErrorReason`, `RpcInterrupted`, `causeToClientError`, `exitToClientError`, guards                                                                                                                                                                                                                                                                                                              | `src/ClientError.ts`                     |
+| `@rpc-effect/core` | `PROTOCOL_VERSION`, `PROTOCOL_VERSION_HEADER`, `ProtocolVersionMismatch`, `checkProtocolVersion`                                                                                                                                                                                                                                                                                                                                                                                                               | `src/Protocol.ts`                        |
 | `@rpc-effect/core` | `Codecs` namespace (`payload`, `success`, `error`, `exit`, `encode*Sync` / `decode*Sync`)                                                                                                                                                                                                                                                                                                                                                                                                                      | `src/Codecs.ts` (barrel: `src/index.ts`) |
 
 **Golden path** — define a router, implement `router.group` with plain `effect/rpc`, classify
@@ -103,6 +104,8 @@ console.log(await Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(H
 - `ClientError<E> = E | RpcDefect | RpcTransportError | RpcInterrupted`; infrastructure tags are `@rpc-effect/RpcDefect`, `@rpc-effect/RpcTransportError`, `@rpc-effect/RpcInterrupted`.
 - A declared failure reaches the client as the same class instance; it is never wrapped in an infrastructure error.
 - `causeToClientError` precedence: typed failure > defect (`RpcDefect`) > interruption (`RpcInterrupted`); `Fail(RpcClientError)` → `RpcTransportError`.
+- `RpcTransportError.status` is the HTTP status of a non-2xx response; `reason` is `"PayloadTooLarge"` (HTTP `413`: the server's `maxBodySize` / `maxBatchSize`) or `"ProtocolVersionMismatch"` (HTTP `400` with the `x-rpc-effect-protocol` response header, or an Electron connection refused for its version); both are `undefined` otherwise. Refusals are not new `ClientError` members: they stay `RpcTransportError`.
+- Protocol version policy: the wire format changes only in a major release; client and server must share a major version. `PROTOCOL_VERSION` (`1`) travels in the `x-rpc-effect-protocol` header (`wsLink`: query parameter of that name; Electron: the connect message). `checkProtocolVersion` accepts a missing version and refuses a different one.
 - Tags are the record paths joined by `"."`; keys are non-empty, contain no `"."` and are not `then`, `call` or `apply` (`Router.make` throws).
 - `Router.merge(a, b)` requires disjoint top-level keys (throws `duplicate key`).
 - Definitions and routers are frozen; `.middleware(M)` returns a new value; router-level middleware is added after a procedure's own middleware.
@@ -133,6 +136,7 @@ console.log(await Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(H
 - Don't merge routers that share a top-level key → mount one under a prefix: `Router.make({ admin: adminRouter })`.
 - Don't look up rpcs with an untyped string → `Router.getRpc(router, 'post.byId')` is typed (unknown tags are a type error, and throw at runtime).
 - Don't expect `inferError` to include infrastructure errors → wrap it: `ClientError<inferError<typeof def>>`.
+- Don't retry every `RpcTransportError` → a refused request (`reason !== undefined`) fails the same way again; a `"ProtocolVersionMismatch"` means one side needs an upgrade (e.g. reload a stale browser tab).
 - Don't annotate builder handler parameters or return types → they are inferred from `input` / `output` / `error`; a mismatch is a compile error.
 - Don't call `.error(...)` twice expecting a union → the last call wins; pass `Schema.Union([A, B])`.
 - Don't add middleware after the terminal when the handler fails with the middleware's error → add `.middleware(M)` before `.query(...)`.
@@ -158,6 +162,7 @@ console.log(await Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(H
 | router services: `fromService`, memoization, nesting, `make` errors     | `test/routerService.test.ts`                               |
 | router-service inference, `Router.Of` / `Input`, `make` with services   | `test/routerService.test-d.ts`                             |
 | `causeToClientError` mapping and precedence, guards                     | `test/client-error.test.ts`, `test/client-error.test-d.ts` |
+| protocol version check, `RpcTransportError` `status` / `reason`         | `test/protocol.test.ts`, `test/protocol.test-d.ts`         |
 | codec round-trips, memoization, middleware errors in `Codecs.error`     | `test/codecs.test.ts`, `test/codecs.test-d.ts`             |
 | `.annotate`: compiled rpc, builder steps, `ProcedureKind` wins, types   | `test/annotate.test.ts`, `test/annotate.test-d.ts`         |
 | `HttpContext`: no requirement, `None` outside HTTP, invalid input dies  | `test/httpContext.test.ts`, `test/httpContext.test-d.ts`   |
@@ -531,6 +536,22 @@ type ClientError<E> = E | RpcDefect | RpcTransportError | RpcInterrupted;
 Domain errors are never disguised as infrastructure errors and vice versa. All three
 infrastructure errors are `Schema.TaggedError`s (their `cause` uses `Schema.Defect`), so they can
 be serialized too.
+
+`RpcTransportError` also tells why the server refused a request: `status` is the HTTP status of a
+non-2xx response, and `reason` is `"PayloadTooLarge"` (`413`, the server's `maxBodySize` /
+`maxBatchSize`) or `"ProtocolVersionMismatch"` (see below). Both are `undefined` for network
+failures.
+
+### Protocol version
+
+The wire format between rpc-effect clients and servers changes only in a major release, so client
+and server must share a major version. `PROTOCOL_VERSION` (currently `1`) is sent in the
+`x-rpc-effect-protocol` header (`PROTOCOL_VERSION_HEADER`) by `httpLink` and `httpBatchLink`, as a
+query parameter of that name by `wsLink`, and in the connect message by Electron's
+`rendererLink`. Servers check it with `checkProtocolVersion`: no version is accepted (curl,
+third-party callers), a different one is refused with HTTP `400`, and the client rejects with
+`RpcTransportError` whose `reason` is `"ProtocolVersionMismatch"` and whose `message` names both
+versions. A cross-origin client needs the header in the server's `Access-Control-Allow-Headers`.
 
 ```ts
 import { Exit } from 'effect';

@@ -1,6 +1,6 @@
 # Defects vs domain errors
 
-effect-trpc follows Effect's split between expected failures and defects:
+rpc-effect follows Effect's split between expected failures and defects:
 
 |          | Domain error (`E`)                                                  | Defect                                       |
 | -------- | ------------------------------------------------------------------- | -------------------------------------------- |
@@ -21,7 +21,7 @@ log it with its cause on the server, where the details belong.
 
 ## Why servers disable fatal defects
 
-`effect/rpc` treats a defect as fatal to the connection by default. effect-trpc's adapters always set
+`effect/rpc` treats a defect as fatal to the connection by default. rpc-effect's adapters always set
 `disableFatalDefects: true`, so a defect fails only its own call, and every other call on the same
 connection or socket keeps working. If you wire `RpcServer` yourself, set it too.
 

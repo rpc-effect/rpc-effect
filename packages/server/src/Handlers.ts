@@ -205,7 +205,7 @@ export declare namespace Handlers {
    */
   export type ProceduresWithoutOutputSchema<Paths extends string> = {
     readonly [
-      P in Paths as `procedure '${P}' has no output schema (its output is inferred from the handler): serve the router.gen.ts router that effect-trpc-codegen writes, or add .output(schema)`
+      P in Paths as `procedure '${P}' has no output schema (its output is inferred from the handler): serve the router.gen.ts router that rpc-effect-codegen writes, or add .output(schema)`
     ]: P;
   };
 

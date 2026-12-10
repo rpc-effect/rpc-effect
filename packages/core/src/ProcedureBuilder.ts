@@ -444,9 +444,9 @@ type RuntimeHandler = (payload: unknown, ctx: Procedure.HandlerContext) => unkno
 
 const missingOutputSchema = (): Error =>
   new Error(
-    'effect-trpc: this procedure has no output schema, so the value its handler returned cannot ' +
+    'rpc-effect: this procedure has no output schema, so the value its handler returned cannot ' +
       'be sent. Add `.output(schema)` to the procedure, or generate the schemas from the handler ' +
-      'types with `effect-trpc-codegen` (@rpc-effect/codegen) and serve the generated router.',
+      'types with `rpc-effect-codegen` (@rpc-effect/codegen) and serve the generated router.',
   );
 
 const checkVoid = (value: unknown): Effect.Effect<unknown> =>

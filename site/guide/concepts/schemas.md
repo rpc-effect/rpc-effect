@@ -27,7 +27,7 @@ This holds over every link:
 
 ## Codecs for your own boundaries
 
-When a value leaves through a boundary effect-trpc does not own (a cache, a queue, a cookie),
+When a value leaves through a boundary rpc-effect does not own (a cache, a queue, a cookie),
 encode it with the procedure's codec, or you get plain objects back.
 
 <<< @/snippets/concepts/schemas.ts#codecs

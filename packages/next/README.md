@@ -1,6 +1,6 @@
 # @rpc-effect/next
 
-Next.js App Router integration for [effect-trpc](../../README.md). It follows tRPC's
+Next.js App Router integration for [rpc-effect](../../README.md). It follows tRPC's
 [TanStack React Query + Server Components guide](https://trpc.io/docs/client/tanstack-react-query/server-components),
 using an `@rpc-effect/core` router and Effect handlers:
 
@@ -29,7 +29,7 @@ that read the cache, and server actions that keep typed errors.
 
 - TanStack Start app → use `@rpc-effect/start`.
 - Plain React (Vite SPA, no RSC) → use `@rpc-effect/tanstack-react-query` + `@rpc-effect/client`.
-- Any other fetch server (Bun, Deno, Workers, Hono) → `toWebHandler` from `@rpc-effect/server`.
+- Any other fetch server (Bun, Deno, Workers, Hono; not covered by CI) → `toWebHandler` from `@rpc-effect/server`.
 
 **Entry points** (all from `@rpc-effect/next`; the package has no subpaths and no
 `'use client'` / `'use server'` directives of its own):
@@ -75,6 +75,11 @@ that read the cache, and server actions that keep typed errors.
   can read the request and set response headers and cookies with `HttpContext`
   (`@rpc-effect/core`) over HTTP.
 - `GET` always answers `405`; every call (subscriptions included) is a `POST`.
+- `createRouteHandler` also takes `maxBodySize` (bytes) and `maxBatchSize` (calls per request)
+  from `toWebHandler`: unlimited unless set, `413` over them, no handler runs. Requests on a
+  catch-all sub-path are rewritten to the endpoint without buffering the body, so the cap holds
+  there too. The protocol version check of `@rpc-effect/server` applies (`400` for another
+  version).
 - Server actions never reject with a procedure error: they resolve with an encoded `Exit`
   (`EncodedActionResult`), decoded on the client with the router's schemas.
 - Server `getQueryClient()` is per request (`React.cache`); browser `getQueryClient()` is a
@@ -221,7 +226,7 @@ import { appRouter } from '~/server/router';
 export const { GET, POST } = createRouteHandler(appRouter, { handlers: HandlersLive });
 ```
 
-- effect-trpc clients send every call (including subscriptions, which stream NDJSON) as a `POST` to
+- rpc-effect clients send every call (including subscriptions, which stream NDJSON) as a `POST` to
   a single url. `GET` answers `405 Method Not Allowed` with `Allow: POST`. It is exported so that
   probes get a clear answer instead of Next's default.
 - `path` defaults to `/api/rpc`. Requests at or below it are served, so `app/api/rpc/route.ts`,
@@ -280,7 +285,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }
 ```
 
-`RpcProvider` renders `QueryClientProvider` and the effect-trpc context. It uses
+`RpcProvider` renders `QueryClientProvider` and the rpc-effect context. It uses
 `getQueryClient()`, which returns a new client per call on the server and a singleton in the
 browser, and a client over `httpLink`. Relative urls resolve against `getBaseUrl()`:
 `window.location.origin` in the browser, `https://$VERCEL_URL` on Vercel, otherwise
@@ -360,7 +365,7 @@ export function PostView({ id }: { id: number }) {
 ## 7. Server actions with typed errors
 
 An error thrown by a server action reaches the client as a plain `Error`. It loses its class and
-fields, and in production its message too. So an effect-trpc action never throws a procedure
+fields, and in production its message too. So an rpc-effect action never throws a procedure
 error. It resolves with the **encoded `Exit`** (`Codecs.exit(rpc)`), and the client decodes it:
 
 ```ts

@@ -1,7 +1,7 @@
 /**
  * Builds the typed options proxy that mirrors a router and produces plain TanStack Query options.
  *
- * `createRpcOptionsProxy({ client, queryClient })` is the effect-trpc counterpart of tRPC's
+ * `createRpcOptionsProxy({ client, queryClient })` is the rpc-effect counterpart of tRPC's
  * `createTRPCOptionsProxy`. Every router node gets `pathKey` / `pathFilter`; every procedure gets
  * the helpers of its kind (`queryOptions`, `infiniteQueryOptions`, `mutationOptions`,
  * `subscriptionOptions` and the key/filter helpers). Calls go through the Promise client of

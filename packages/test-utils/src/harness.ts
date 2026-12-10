@@ -1,5 +1,5 @@
 /**
- * End-to-end test harnesses for effect-trpc routers: a real Node HTTP server, a fetch web
+ * End-to-end test harnesses for rpc-effect routers: a real Node HTTP server, a fetch web
  * handler and an in-process caller, each bound to one handler layer.
  *
  * The harnesses compose the public adapters — `runServer` from `@rpc-effect/server/node`,

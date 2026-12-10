@@ -3,7 +3,13 @@
  *
  * @since 0.1.0
  */
+import type { UnpluginInstance } from 'unplugin';
+
+import type { CodegenPluginOptions } from './unplugin.js';
 import { unplugin } from './unplugin.js';
+
+// `rpcEffectCodegen` is annotated: unplugin does not export the inferred plugin type
+// (`RolldownPlugin`), so the emitted declaration would name an undeclared type.
 
 /**
  * Creates the Rolldown plugin that keeps `router.gen.ts` / `router.client.gen.ts` of `routers` up
@@ -26,17 +32,18 @@ import { unplugin } from './unplugin.js';
  *
  * ```ts
  * // rolldown.config.ts
- * import { effectTrpcCodegen } from '@rpc-effect/codegen/rolldown';
+ * import { rpcEffectCodegen } from '@rpc-effect/codegen/rolldown';
  *
  * export default {
  *   input: 'src/main.ts',
- *   plugins: [effectTrpcCodegen({ routers: ['src/router.ts'] })],
+ *   plugins: [rpcEffectCodegen({ routers: ['src/router.ts'] })],
  * };
  * ```
  *
  * @category constructors
  * @since 0.1.0
  */
-export const effectTrpcCodegen = unplugin.rolldown;
+export const rpcEffectCodegen: UnpluginInstance<CodegenPluginOptions, false>['rolldown'] =
+  unplugin.rolldown;
 
 export type { CodegenPluginOptions } from './unplugin.js';

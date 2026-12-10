@@ -51,7 +51,7 @@ describe('messagePortLink ⇄ MessagePortServer (no Electron)', () => {
     const { attach, close } = await startServer();
     cleanup.push(close);
     const { port1, port2 } = new MessageChannel();
-    await attach(new FakePortMain(port2), { 'X-Effect-Trpc-Sender-Id': '5' });
+    await attach(new FakePortMain(port2), { 'X-Rpc-Effect-Sender-Id': '5' });
     const client = createClient(appRouter, { link: messagePortLink(port1) });
     cleanup.push(() => client.dispose());
     await expect(client.whoami()).resolves.toBe(5);

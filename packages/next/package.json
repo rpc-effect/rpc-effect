@@ -1,11 +1,23 @@
 {
   "name": "@rpc-effect/next",
   "version": "0.1.0",
-  "description": "Next.js App Router route handler, RSC prefetch/hydration, and server-action caller for effect-trpc",
-  "homepage": "https://effect-trpc-docs.vercel.app",
+  "description": "Next.js App Router route handler, RSC prefetch/hydration, and server-action caller for rpc-effect",
+  "keywords": [
+    "effect",
+    "next",
+    "nextjs",
+    "react",
+    "rpc",
+    "rsc",
+    "server-actions",
+    "trpc",
+    "typescript"
+  ],
+  "homepage": "https://rpc-effect.vercel.app/guide/frameworks/next",
   "bugs": {
     "url": "https://github.com/rpc-effect/rpc-effect/issues"
   },
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rpc-effect/rpc-effect.git",
@@ -36,8 +48,7 @@
     "@rpc-effect/client": "workspace:*",
     "@rpc-effect/core": "workspace:*",
     "@rpc-effect/server": "workspace:*",
-    "@rpc-effect/tanstack-react-query": "workspace:*",
-    "effect": "catalog:"
+    "@rpc-effect/tanstack-react-query": "workspace:*"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
@@ -45,6 +56,7 @@
     "@tanstack/react-query": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/react": "catalog:",
+    "effect": "catalog:",
     "jsdom": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
@@ -52,6 +64,7 @@
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.100.0",
+    "effect": "catalog:",
     "next": ">=15.0.0",
     "react": ">=18.2.0"
   },

@@ -221,7 +221,7 @@ one to decode it. [`@rpc-effect/codegen`](../advanced/codegen) reads each handle
   is not a schema class and has a non-literal `_tag` changes none of them and reaches clients as
   `RpcDefect`. A schema class is added to the generated `error` schema instead.
 
-Run it with `effect-trpc-codegen src/router.ts` (`--watch` in dev, `--check` in CI) or the Vite
+Run it with `rpc-effect-codegen src/router.ts` (`--watch` in dev, `--check` in CI) or the Vite
 plugin: see [Schemas from handler types](../advanced/codegen).
 
 ## React, Next.js and TanStack Start

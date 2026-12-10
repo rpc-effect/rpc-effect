@@ -1,7 +1,7 @@
 /**
  * The `useSubscription` React hook for subscription procedures.
  *
- * It is the effect-trpc counterpart of tRPC's `useSubscription`: it takes the result of
+ * It is the rpc-effect counterpart of tRPC's `useSubscription`: it takes the result of
  * `rpc.<subscription>.subscriptionOptions(...)`, subscribes while the component is mounted,
  * restarts when the input changes and exposes a status union (`idle` / `connecting` / `pending` /
  * `error`) with the last element as `data`. Only fields the component reads trigger re-renders.
@@ -118,11 +118,19 @@ export type RpcSubscriptionResult<TOutput, TError> =
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 /**
+ * A ref whose `current` is set. `React.RefObject<T>` is not: React 18's types make it read-only
+ * and nullable.
+ */
+interface SetRef<T> {
+  current: T;
+}
+
+/**
  * A proxy over the latest result that records which fields the component reads, so that updates
  * of unread fields do not re-render.
  */
 const trackResult = <T extends object>(
-  result: React.RefObject<T>,
+  result: SetRef<T>,
   onTrackResult: (key: keyof T) => void,
 ): T =>
   new Proxy(result.current, {
@@ -282,7 +290,7 @@ export const useSubscription = <TOutput, TError>(
   // oxlint-disable-next-line react/refs -- lazy one-time init of the mutable result that tracked props read from
   if (resultRef.current === null) resultRef.current = initialState(enabled, reset);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `current` was set just above and is never reset to `null`
-  const latest = resultRef as React.RefObject<$Result>;
+  const latest = resultRef as SetRef<$Result>;
 
   // oxlint-disable-next-line react/refs -- one-time initializer: the proxy reads the ref's latest `current` on each property access
   const [state, setState] = React.useState<$Result>(() => trackResult(latest, addTrackedProp));

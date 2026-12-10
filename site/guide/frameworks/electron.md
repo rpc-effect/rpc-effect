@@ -32,6 +32,11 @@ the app, such as Playwright's `_electron.launch`.
 3. `MainRpcServer` receives the port with `ipcMain.on(channel, …)`. Each port is one `effect/rpc`
    client connection. Frames are JSON strings.
 
+The connect message also carries the renderer's protocol version (`PROTOCOL_VERSION` from
+`@rpc-effect/core`). The main process refuses a different one, which only happens when the
+renderer bundle and the main process were built with different major versions of rpc-effect. A
+hand-written preload bridge that drops the field is accepted.
+
 Each `createClient` instance gets its own connection. `client.dispose()` closes it and interrupts
 that renderer's in-flight handlers and streams. A defect in one handler fails only that call.
 
@@ -43,7 +48,7 @@ that renderer's in-flight handlers and streams. A defect in one handler fails on
   dependencies.
 - **Any script in the page can open a connection**, as any script can call an HTTP endpoint. Treat
   procedures as a public API: validate with schemas, authorize in middleware.
-- **Who is calling.** The server sets the `senderIdHeader` (`"x-effect-trpc-sender-id"`) to the
+- **Who is calling.** The server sets the `senderIdHeader` (`"x-rpc-effect-sender-id"`) to the
   renderer's `webContents.id`, replacing whatever the renderer sent. Read it with
   `MainRpcServer.senderId(headers)`, which also parses it:
 
@@ -60,6 +65,7 @@ that renderer's in-flight handlers and streams. A defect in one handler fails on
 | a handler dies                                                                  | `RpcDefect` for that call only                               |
 | the main process closes the port, or `server.dispose()`                         | pending calls: `RpcTransportError`; later calls fail at once |
 | no acknowledgement within `connectTimeout` (10s): missing bridge, wrong channel | `RpcTransportError` instead of hanging                       |
+| the main process speaks another protocol version                                | `RpcTransportError` with `reason: 'ProtocolVersionMismatch'` |
 
 ## Effect API and generic ports
 

@@ -26,7 +26,7 @@ declare const ipcMainLike: IpcMainLike;
 const main = (ipc: typeof ipcMain) =>
   MainRpcServer.run(appRouter, { handlers: makeHandlers().handlers, ipcMain: ipc });
 const preload = (ipc: typeof ipcRenderer, bridge: typeof contextBridge) => {
-  bridge.exposeInMainWorld('effectTrpcChannel', 'effect-trpc');
+  bridge.exposeInMainWorld('rpcEffectChannel', 'rpc-effect');
   return installPreloadBridge({ ipcRenderer: ipc });
 };
 

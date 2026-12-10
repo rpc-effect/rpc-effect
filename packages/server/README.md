@@ -11,7 +11,8 @@ pieces:
   once with `Procedure` (schemas + handler), as an Effect service or a plain router: the layer is
   built from the procedures' own handlers, with every requirement inferred.
 - **`toWebHandler(router, { handlers })`** — a fetch handler (`Request → Response`) for Next.js,
-  TanStack Start, Bun, Deno, Cloudflare, Hono, ...
+  TanStack Start and other fetch-compatible runtimes (tested on Node; Bun, Deno, Cloudflare Workers
+  and Hono are expected to work but are not covered by CI).
 - **`layerHttp(router, { handlers })`** — the same endpoint as an Effect `HttpRouter` layer, to
   compose into an existing Effect HTTP app.
 - **`createCaller(router, { handlers })`** — an in-process typed caller (tRPC's `createCaller`):
@@ -41,7 +42,8 @@ instances (methods, `Date` fields, `instanceof`).
   (`toWebHandler`, `layerHttp`, `@rpc-effect/server/node`);
 - you call a router in-process from tests, scripts or SSR (`createCaller`);
 - you add auth with `Middleware`, per-call services with `Handlers.withContext`, or central failure
-  reporting with the `onError` option of the HTTP adapters.
+  reporting with the `onError` option of the HTTP adapters;
+- you cap request sizes (`maxBodySize`, `maxBatchSize`) on an endpoint exposed to untrusted clients.
 
 Use a sibling instead to define procedures and routers (`@rpc-effect/core`), to call a server
 from another process or the browser (`@rpc-effect/client`), or for React Query hooks
@@ -71,7 +73,9 @@ export const appRouter = Router.make({
   post: { byId: query({ payload: { id: Schema.Number }, success: Post, error: PostNotFound }) },
 });
 
-// 2. Handlers: a nested record mirroring the router. Merge middleware layers in with Layer.mergeAll.
+// 2. Handlers: a nested record mirroring the router. Handlers.make is the default constructor
+//    (fromService / fromProcedures for Procedure routers, flat for tag-keyed records, of to type a
+//    record built in an Effect). Merge middleware layers in with Layer.mergeAll.
 const HandlersLive = Handlers.make(appRouter, {
   post: {
     byId: ({ id }) =>
@@ -171,13 +175,15 @@ const { handler } = await toWebHandler(appRouter, {
 });
 ```
 
-For a Node process use `runServer` / `serve` from `@rpc-effect/server/node` ([Node server](#node-server--effect-trpcservernode));
+For a Node process use `runServer` / `serve` from `@rpc-effect/server/node` ([Node server](#node-server--rpc-effectservernode));
 for auth see [Middleware and auth context](#middleware-and-auth-context).
 
 **Invariants**
 
 - Typed errors are `Schema.TaggedError` classes declared on the procedure (or middleware `error`); anything else a handler throws or dies with is a defect.
 - Every HTTP endpoint is `protocol: "http"` (websocket only via `layerHttp({ protocol: 'websocket' })`) with `disableFatalDefects: true`; one defect never breaks later calls.
+- Request guards run before `effect/rpc` sees a request, on every HTTP adapter: an `x-rpc-effect-protocol` header naming another version than `PROTOCOL_VERSION` (`@rpc-effect/core`) → `400` with a JSON body `{ _tag: 'ProtocolVersionMismatch', message, clientVersion, serverVersion }` and the server's version in the same response header (no header → accepted; over WebSocket the version is also read from the query parameter of that name). `maxBodySize` (bytes) and `maxBatchSize` (calls per request) are unlimited unless set; over them → `413` with `{ _tag: 'PayloadTooLarge' | 'BatchTooLarge', message }`. A `content-length` over `maxBodySize` is refused without reading the body; a chunked body is read only up to the limit. No handler runs for a refused request and `onError` is not called. The limits must be positive integers (`layerHttp` throws otherwise) and apply to the HTTP protocol only.
+- `toWebHandler`'s `dispose()` also answers `503` to a request still waiting for its body when disposal finishes.
 - Default serialization is `"ndjson"` for both protocols (the same default as `httpLink` / `wsLink`); if you override it, clients must use the same one.
 - The server layer must provide `Handlers.Requirements<R>`: every handler plus every middleware implementation (`Layer.mergeAll(HandlersLive, AuthLive)`).
 - Promise caller rejections are `ClientError<E> = E | RpcDefect | RpcTransportError | RpcInterrupted`; Effect caller calls fail with exactly `E`. A caller defect fails only its own call (`disableFatalDefects: true`), never concurrent calls or subscriptions.
@@ -214,7 +220,9 @@ for auth see [Middleware and auth context](#middleware-and-auth-context).
 - Don't rely on `onError` to see invalid payloads or unknown procedures → they reach the client as `RpcDefect` without calling it.
 - Don't make `onError` slow or hanging → the failure is sent after it completes and it is not interrupted (a client abort does not stop it, and `dispose()` waits); fork long work.
 - Don't call `HttpContext` setters per subscription element → set them before the first element, once.
-- Don't call `RpcServer.layerHttp` directly without `protocol: "http"` and `disableFatalDefects: true` → use `layerHttp` from this package.
+- Don't call `RpcServer.layerHttp` directly without `protocol: "http"` and `disableFatalDefects: true` → use `layerHttp` from this package (it also adds the protocol version and size guards).
+- Don't expose an endpoint to untrusted clients without `maxBodySize` → nothing caps the body otherwise; add `maxBatchSize` when clients use `httpBatchLink`, and keep its `maxItems` at or below it.
+- Don't use `400` for "batch too large" in your own proxy or client logic → the server answers `413` for both limits; the client reports `RpcTransportError` with `reason: 'PayloadTooLarge'`.
 
 **Where to look**
 
@@ -508,6 +516,28 @@ procedure, success that fails to encode). `onError` is an option of `toWebHandle
 Start packages; all of them apply a `Handlers.withContext` context. Handlers and middleware also use `HttpContext.setHeader`,
 `appendHeader` and `setCookie` (from `@rpc-effect/core`) to change the response; with `ndjson`
 only before the first response chunk.
+
+## Request size limits and protocol version
+
+Neither limit has a default. Set them on endpoints reachable from untrusted clients:
+
+```ts
+const { handler } = await toWebHandler(appRouter, {
+  handlers: HandlersLive,
+  maxBodySize: 1024 * 1024, // bytes: a larger body is answered 413
+  maxBatchSize: 20, // calls per request (an httpBatchLink batch): more is answered 413
+});
+```
+
+Every adapter (`toWebHandler`, `layerHttp`, `serve`, `runServer`, the Next.js and TanStack Start
+handlers) takes both. A `content-length` over the limit is refused before the body is read; a
+chunked body is read only up to the limit. The client rejects the calls of a refused request with
+`RpcTransportError` (`status: 413`, `reason: 'PayloadTooLarge'`).
+
+The adapters also check the `x-rpc-effect-protocol` header that `@rpc-effect/client` sends: a
+request without it is accepted, one naming another protocol version is answered `400` and the
+client rejects with `reason: 'ProtocolVersionMismatch'`. Client and server must share a major
+version of rpc-effect.
 
 ## Node server — `@rpc-effect/server/node`
 

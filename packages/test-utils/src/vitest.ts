@@ -1,5 +1,5 @@
 /**
- * Vitest helpers for effect-trpc tests: `@effect/vitest` re-exports and {@link assertInstance}.
+ * Vitest helpers for rpc-effect tests: `@effect/vitest` re-exports and {@link assertInstance}.
  *
  * `effectIt` / `effectExpect` are `it` / `expect` from `@effect/vitest`, re-exported so a test
  * file can drive the Effect client (`effectIt.effect(...)`, `effectIt.layer(...)`) with one

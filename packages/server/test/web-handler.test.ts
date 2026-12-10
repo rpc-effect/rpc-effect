@@ -124,6 +124,33 @@ describe('toWebHandler', () => {
     expect(probe.events).toEqual([]);
   });
 
+  it('dispose() answers 503 to a request whose body is still being read', async () => {
+    let releaseBody!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseBody = resolve;
+    });
+    const raw = await rpcRequest([{ tag: 'health' }]).text();
+    const body = new ReadableStream<Uint8Array>({
+      pull: async (controller) => {
+        await gate;
+        controller.enqueue(new TextEncoder().encode(raw));
+        controller.close();
+      },
+    });
+    const pending = web.handler(
+      new Request('http://localhost/rpc', {
+        method: 'POST',
+        headers: { 'content-type': 'application/ndjson' },
+        body,
+        duplex: 'half',
+      } as RequestInit),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await web.dispose();
+    releaseBody();
+    expect((await pending).status).toBe(503);
+  });
+
   it('dispose() interrupts in-flight requests and answers 503 afterwards', async () => {
     const pending = web.handler(rpcRequest([{ tag: 'debug.hang' }]));
     await new Promise((resolve) => setTimeout(resolve, 20));

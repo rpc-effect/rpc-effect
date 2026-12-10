@@ -12,7 +12,8 @@ import type { Scope } from 'effect';
 import { RpcClient, RpcClientError, RpcSerialization } from 'effect/rpc';
 import type { RpcMessage } from 'effect/rpc';
 import { Link } from '@rpc-effect/client';
-import { closePort, listen, post, readyFrame } from './internal/port.js';
+import { PROTOCOL_VERSION, ProtocolVersionMismatch } from '@rpc-effect/core';
+import { closePort, listen, post, readyFrame, refusedServerVersion } from './internal/port.js';
 import type { PortLike } from './types.js';
 
 /**
@@ -65,13 +66,13 @@ const transportError = (message: string, cause?: unknown): RpcClientError.RpcCli
  * **When to use**
  *
  * Use to build a custom `Link` (e.g. with `Link.fromProtocol`) or a raw `effect/rpc`
- * `RpcClient`. Prefer {@link messagePortLink} for an effect-trpc client.
+ * `RpcClient`. Prefer {@link messagePortLink} for an rpc-effect client.
  *
  * **Details**
  *
  * - With `connectTimeout`, the port is closed and every call fails when no frame (not even the
  *   server's ready frame) arrives in time.
- * - The `RpcClientError`s it produces surface as `RpcTransportError` in effect-trpc clients.
+ * - The `RpcClientError`s it produces surface as `RpcTransportError` in rpc-effect clients.
  *
  * **Example** (A custom link from the protocol)
  *
@@ -181,6 +182,16 @@ export const messagePortProtocolClient = (
             closePort(port);
             return yield* fail(transportError(timeoutMessage));
           }
+          const serverVersion = refusedServerVersion(data);
+          if (serverVersion !== undefined) {
+            connected = true;
+            closePort(port);
+            const mismatch = new ProtocolVersionMismatch({
+              clientVersion: String(PROTOCOL_VERSION),
+              serverVersion,
+            });
+            return yield* fail(transportError(mismatch.message, mismatch));
+          }
           yield* processFrame(data);
         }
       }).pipe(Effect.forkScoped);
@@ -246,6 +257,8 @@ const acquirePort = (source: PortSource, used: { value: boolean }): Effect.Effec
  * - Promise-client calls reject with `ClientError<E> = E | RpcDefect | RpcTransportError |
  *   RpcInterrupted`; `client.$effect` calls fail with `E | RpcTransportError`.
  * - No `connectTimeout` by default: if nobody serves the port, calls wait forever.
+ * - A server that refused the connection for its protocol version (see `AttachOptions`) fails
+ *   the calls with `RpcTransportError` (`reason: "ProtocolVersionMismatch"`).
  *
  * **Gotchas**
  *

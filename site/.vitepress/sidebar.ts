@@ -76,6 +76,7 @@ const guide: DefaultTheme.SidebarItem[] = [
     text: 'Advanced',
     items: [
       { text: 'Authentication', link: '/guide/advanced/auth' },
+      { text: 'Security', link: '/guide/advanced/security' },
       { text: 'Typed errors through SSR', link: '/guide/advanced/ssr-errors' },
       { text: 'Multiple routers', link: '/guide/advanced/multiple-routers' },
       { text: 'Live data over WebSocket', link: '/guide/advanced/live-data' },
@@ -85,6 +86,13 @@ const guide: DefaultTheme.SidebarItem[] = [
       { text: 'Writing a custom link', link: '/guide/advanced/custom-link' },
       { text: 'Migrating from tRPC', link: '/guide/advanced/migrating-from-trpc' },
       { text: 'Known limits', link: '/guide/advanced/limits' },
+    ],
+  },
+  {
+    text: 'Project',
+    items: [
+      { text: 'Troubleshooting', link: '/guide/troubleshooting' },
+      { text: 'Versioning and support', link: '/guide/versioning' },
     ],
   },
 ];

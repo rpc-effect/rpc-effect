@@ -6,9 +6,9 @@ import { build as esbuild } from 'esbuild';
 import { rollup } from 'rollup';
 import { build as viteBuild, createServer } from 'vite-plus';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
-import { effectTrpcCodegen as esbuildPlugin } from '../src/esbuild.js';
-import { effectTrpcCodegen as rollupPlugin } from '../src/rollup.js';
-import { effectTrpcCodegen as vitePlugin } from '../src/vite.js';
+import { rpcEffectCodegen as esbuildPlugin } from '../src/esbuild.js';
+import { rpcEffectCodegen as rollupPlugin } from '../src/rollup.js';
+import { rpcEffectCodegen as vitePlugin } from '../src/vite.js';
 import { copyFixture, removeDir } from './helpers.js';
 
 const dirs: Array<string> = [];

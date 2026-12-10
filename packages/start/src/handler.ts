@@ -1,5 +1,5 @@
 /**
- * Serves an effect-trpc router from a TanStack Start server route (`src/routes/api/rpc.$.ts`).
+ * Serves an rpc-effect router from a TanStack Start server route (`src/routes/api/rpc.$.ts`).
  *
  * {@link createStartHandler} wraps `@rpc-effect/server`'s `toWebHandler` (an `effect/rpc` HTTP
  * server) in the `({ request }) => Promise<Response>` shape of Start's `server.handlers`. Browser
@@ -38,12 +38,15 @@ export const defaultStartPath = '/api/rpc' as const;
 
 /**
  * Options of {@link createStartHandler}: the `toWebHandler` options (`handlers` required,
- * `serialization`, `disableTracing`, `spanPrefix`, `concurrency`, `onError`) plus the mount
- * `path`.
+ * `serialization`, `disableTracing`, `spanPrefix`, `concurrency`, `onError`, `maxBodySize`,
+ * `maxBatchSize`) plus the mount `path`.
  *
  * **Gotchas**
  *
  * - `serialization` (default `"ndjson"`) must match the client's.
+ * - `maxBodySize` (bytes) and `maxBatchSize` (calls per request) are unlimited unless set (since
+ *   0.2.0); a request over either is answered `413` without running a handler. Set them for a
+ *   public endpoint.
  *
  * @see {@link createStartHandler}
  * @category options
@@ -132,7 +135,7 @@ const createStartHandlerFor = <R extends Router.Any, LE = never>(
         405,
         {
           _tag: 'MethodNotAllowed',
-          message: `effect-trpc only accepts POST requests (got ${request.method})`,
+          message: `rpc-effect only accepts POST requests (got ${request.method})`,
         },
         { allow: 'POST' },
       );
@@ -141,7 +144,7 @@ const createStartHandlerFor = <R extends Router.Any, LE = never>(
     if (rewritten === undefined) {
       return jsonResponse(404, {
         _tag: 'NotFound',
-        message: `No effect-trpc endpoint at ${new URL(request.url).pathname} (mounted on ${path})`,
+        message: `No rpc-effect endpoint at ${new URL(request.url).pathname} (mounted on ${path})`,
       });
     }
     const { handler } = await web.get();
@@ -174,7 +177,7 @@ const createStartHandlerFromInput = (
  *
  * - `router` is a `Router.make` router or a router service class (`Router.Input`); a service is
  *   normalised with `Router.from` (its `make` runs once per process) and typed as `Router.Of<X>`.
- * - The effect-trpc web handler (`toWebHandler`) is built lazily, once, on the first request
+ * - The rpc-effect web handler (`toWebHandler`) is built lazily, once, on the first request
  *   (so importing the route module does not build the handler layer). A failed build rejects
  *   that request (Start answers `500`) and is retried on the next one.
  * - Requests to `path` or below (`/api/rpc/anything`, query string kept) are rewritten to

@@ -52,4 +52,15 @@ const WsApp = HttpRouter.serve(Layer.mergeAll(RpcRoute, WsRoute)).pipe(
 );
 // #endregion websocket
 
-void [ServerProcess, App, WsApp, NodeRuntime];
+// #region limits
+// Unlimited unless set. Every HTTP adapter takes the same two options.
+const limited = await toWebHandler(appRouter, {
+  handlers: ServerLive,
+  maxBodySize: 1024 * 1024, // bytes; a larger body is answered 413 before any handler runs
+  maxBatchSize: 20, // calls per request (an httpBatchLink batch); more is answered 413
+});
+// Client side: keep batches under the server's limit.
+// httpBatchLink({ url, maxItems: 20 })
+// #endregion limits
+
+void [ServerProcess, App, WsApp, NodeRuntime, limited];

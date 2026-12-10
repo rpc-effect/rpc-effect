@@ -32,7 +32,7 @@ export const isPrefixedQueryKey = (queryKey: AnyRpcQueryKey): queryKey is RpcQue
   queryKey.length >= 3;
 
 /**
- * The parts of an effect-trpc query key, as returned by {@link readQueryKey}.
+ * The parts of an rpc-effect query key, as returned by {@link readQueryKey}.
  *
  * @category models
  * @since 0.1.0
@@ -52,7 +52,7 @@ export type ReadQueryKeyResult =
     };
 
 /**
- * Splits an effect-trpc query key into prefix, path and args (tRPC's `readQueryKey`).
+ * Splits an rpc-effect query key into prefix, path and args (tRPC's `readQueryKey`).
  *
  * @category utils
  * @since 0.1.0
@@ -66,7 +66,7 @@ const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((part) => typeof part === 'string');
 
 /**
- * Parses an arbitrary TanStack query key as an effect-trpc key, or returns `undefined` when it is
+ * Parses an arbitrary TanStack query key as an rpc-effect key, or returns `undefined` when it is
  * not one (`["todos"]`, `[["a"], "b"]`, ...). Only keys of a single procedure (with a
  * `type: "query" | "infinite"`) are returned.
  */

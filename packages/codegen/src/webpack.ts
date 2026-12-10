@@ -3,7 +3,13 @@
  *
  * @since 0.1.0
  */
+import type { UnpluginInstance } from 'unplugin';
+
+import type { CodegenPluginOptions } from './unplugin.js';
 import { unplugin } from './unplugin.js';
+
+// `rpcEffectCodegen` is annotated: unplugin does not export the inferred plugin type
+// (`WebpackPluginInstance`), so the emitted declaration would name an undeclared type.
 
 /**
  * Creates the webpack plugin that keeps `router.gen.ts` / `router.client.gen.ts` of `routers` up
@@ -26,17 +32,18 @@ import { unplugin } from './unplugin.js';
  *
  * ```ts
  * // webpack.config.mjs
- * import { effectTrpcCodegen } from '@rpc-effect/codegen/webpack';
+ * import { rpcEffectCodegen } from '@rpc-effect/codegen/webpack';
  *
  * export default {
  *   entry: './src/main.ts',
- *   plugins: [effectTrpcCodegen({ routers: ['src/router.ts'] })],
+ *   plugins: [rpcEffectCodegen({ routers: ['src/router.ts'] })],
  * };
  * ```
  *
  * @category constructors
  * @since 0.1.0
  */
-export const effectTrpcCodegen = unplugin.webpack;
+export const rpcEffectCodegen: UnpluginInstance<CodegenPluginOptions, false>['webpack'] =
+  unplugin.webpack;
 
 export type { CodegenPluginOptions } from './unplugin.js';

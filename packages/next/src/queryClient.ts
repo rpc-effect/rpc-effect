@@ -29,7 +29,7 @@ import type { QueryClientConfig } from '@tanstack/react-query';
  * - `dehydrate.shouldRedactErrors` returns `false`: Next.js detects dynamic rendering through
  *   thrown errors and redacts error messages in production itself.
  * - No `serializeData` / `deserializeData` transformer is configured: `HydrateClient` and the
- *   effect-trpc `HydrationBoundary` encode with the procedures' schemas instead.
+ *   rpc-effect `HydrationBoundary` encode with the procedures' schemas instead.
  * - `config` is spread over these defaults; `defaultOptions.queries` and
  *   `defaultOptions.dehydrate` are merged key by key, everything else is replaced.
  *
@@ -50,7 +50,7 @@ import type { QueryClientConfig } from '@tanstack/react-query';
  * // trpc/query-client.ts — imported by server and client code
  * import { makeQueryClient } from '@rpc-effect/next';
  *
- * // Keep the effect-trpc dehydration defaults; only change what the app needs.
+ * // Keep the rpc-effect dehydration defaults; only change what the app needs.
  * export const makeAppQueryClient = () =>
  *   makeQueryClient({ defaultOptions: { queries: { staleTime: 60_000, retry: false } } });
  *

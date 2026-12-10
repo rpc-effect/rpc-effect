@@ -1,5 +1,5 @@
 /**
- * Serves an effect-trpc router from a Next.js App Router route handler (`route.ts`).
+ * Serves an rpc-effect router from a Next.js App Router route handler (`route.ts`).
  *
  * {@link createRouteHandler} wraps `@rpc-effect/server`'s `toWebHandler` (an `effect/rpc` HTTP
  * server) in the `GET` / `POST` exports Next expects. Browser clients created with
@@ -13,13 +13,16 @@ import { makeLazyWebHandler, toWebHandler } from '@rpc-effect/server';
 import type { WebHandlerOptions } from '@rpc-effect/server';
 
 /**
- * Options of {@link createRouteHandler}: `handlers`, `serialization` and `onError` of
- * `toWebHandler`, plus the mount `path` and `basePath`.
+ * Options of {@link createRouteHandler}: `handlers`, `serialization`, `onError`, `maxBodySize` and
+ * `maxBatchSize` of `toWebHandler`, plus the mount `path` and `basePath`.
  *
  * **Details**
  *
  * - `handlers` is required and built once, on the first request; `path` defaults to
  *   `"/api/rpc"`; `serialization` defaults to `"ndjson"` and must match the client.
+ * - `maxBodySize` (bytes) and `maxBatchSize` (calls per request) are unlimited unless set (since
+ *   0.2.0); a request over either is answered `413` without running a handler. Next.js does not
+ *   cap route handler bodies itself, so set `maxBodySize` for a public endpoint.
  *
  * @see {@link createRouteHandler}
  * @category options
@@ -27,7 +30,7 @@ import type { WebHandlerOptions } from '@rpc-effect/server';
  */
 export interface RouteHandlerOptions<R extends Router.Any, LE = never> extends Pick<
   WebHandlerOptions<R, LE>,
-  'handlers' | 'serialization' | 'onError'
+  'handlers' | 'serialization' | 'onError' | 'maxBodySize' | 'maxBatchSize'
 > {
   /**
    * Path of the route handler, i.e. the folder of `route.ts` below `app/`. Defaults to
@@ -68,7 +71,7 @@ export type NextRouteHandlerFn = (request: Request) => Promise<Response>;
  * @since 0.1.0
  */
 export interface RouteHandler {
-  /** Answers `405 Method Not Allowed`: effect-trpc calls are always `POST`s. */
+  /** Answers `405 Method Not Allowed`: rpc-effect calls are always `POST`s. */
   readonly GET: NextRouteHandlerFn;
   /** Serves the rpc endpoint. */
   readonly POST: NextRouteHandlerFn;
@@ -98,14 +101,14 @@ const trimMountPath = (path: `/${string}`): `/${string}` =>
 const isAtOrBelow = (pathname: string, prefix: string): boolean =>
   pathname === prefix || pathname.startsWith(prefix === '/' ? prefix : `${prefix}/`);
 
-/** effect-trpc clients only send `POST`s. */
+/** rpc-effect clients only send `POST`s. */
 const methodNotAllowed: NextRouteHandlerFn = (request) =>
   Promise.resolve(
     json(
       405,
       {
         _tag: 'MethodNotAllowed',
-        message: `effect-trpc endpoints only accept POST requests (got ${request.method})`,
+        message: `rpc-effect endpoints only accept POST requests (got ${request.method})`,
       },
       { allow: 'POST' },
     ),
@@ -124,29 +127,25 @@ const createRouteHandlerFor = <R extends Router.Any, LE = never>(
 
   const server = makeLazyWebHandler(() => toWebHandler(router, { ...options, path }));
 
-  const toEndpoint = async (request: Request): Promise<Request | Response> => {
+  const toEndpoint = (request: Request): Request | Response => {
     const url = new URL(request.url);
     const pathname = trimTrailingSlash(url.pathname);
     if (pathname === path) return request;
     if (!prefixes.some((prefix) => isAtOrBelow(pathname, prefix))) {
       return json(404, {
         _tag: 'NotFound',
-        message: `No effect-trpc endpoint at ${url.pathname} (expected ${prefixes.join(' or ')})`,
+        message: `No rpc-effect endpoint at ${url.pathname} (expected ${prefixes.join(' or ')})`,
       });
     }
     url.pathname = path;
-    return new Request(url, {
-      method: request.method,
-      headers: request.headers,
-      body: await request.arrayBuffer(),
-      signal: request.signal,
-    });
+    // Passing the request as `init` keeps method, headers, signal and the streamed body: it is
+    // not buffered here, so `maxBodySize` still caps what is read.
+    return new Request(url, request);
   };
 
   const POST: NextRouteHandlerFn = async (request) => {
-    const endpoint = await toEndpoint(request);
+    const endpoint = toEndpoint(request);
     if (endpoint instanceof Response) return endpoint;
-    // Checked after the await (not before): `dispose()` may have run while the body was read.
     if (server.isDisposed()) return json(503, { _tag: 'Disposed', message: 'Server disposed' });
     const web = await server.get();
     return web.handler(endpoint);
@@ -188,7 +187,7 @@ const createRouteHandlerFromInput = (
  *   tries again.
  * - Requests at or below `basePath + path` (or `path`) are rewritten to `path`, so a catch-all
  *   segment or a trailing slash does not matter. Other paths get a `404` JSON body.
- * - effect-trpc clients send every call, subscriptions included (NDJSON stream), as a `POST`;
+ * - rpc-effect clients send every call, subscriptions included (NDJSON stream), as a `POST`;
  *   `GET` always answers `405` with `Allow: POST`.
  * - Typed failures and defects are encoded into the response `Exit`, exactly like
  *   `toWebHandler`; the client decodes them to `ClientError<E>`

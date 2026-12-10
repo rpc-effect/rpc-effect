@@ -19,7 +19,7 @@ page lists each boundary and what keeps the class.
 
 1. On the server, let the query fail in the cache: `prefetchQuery` (it never throws), or an awaited
    prefetch in RSC.
-2. Dehydrate with the effect-trpc helpers (the framework adapters do this for you).
+2. Dehydrate with the rpc-effect helpers (the framework adapters do this for you).
 3. In the component, read `query.error` and narrow on `_tag`.
 
 Next.js:

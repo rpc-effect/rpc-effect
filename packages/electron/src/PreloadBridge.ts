@@ -21,7 +21,7 @@ export interface PreloadBridgeOptions<Port = PortLike> {
   readonly ipcRenderer: IpcRendererLike<Port>;
   /** The window to listen on. Defaults to `globalThis.window`. */
   readonly window?: WindowLike<Port> | undefined;
-  /** The IPC channel (must match `MainRpcServer` and `rendererLink`). Defaults to `"effect-trpc"`. */
+  /** The IPC channel (must match `MainRpcServer` and `rendererLink`). Defaults to `"rpc-effect"`. */
   readonly channel?: string | undefined;
 }
 
@@ -35,6 +35,11 @@ export interface PreloadBridgeOptions<Port = PortLike> {
 export interface ConnectMessage {
   readonly type: typeof connectMessageType;
   readonly channel: string;
+  /**
+   * The rpc-effect protocol version the renderer speaks (`PROTOCOL_VERSION` from
+   * `@rpc-effect/core`), since 0.2.0. Forwarded to the main process, which refuses another one.
+   */
+  readonly protocolVersion?: number | undefined;
 }
 
 const isConnectMessage = (data: unknown, channel: string): data is ConnectMessage =>
@@ -57,7 +62,7 @@ const isConnectMessage = (data: unknown, channel: string): data is ConnectMessag
  *
  * **Details**
  *
- * - Forwards a message only when its `type` is `"effect-trpc/connect"`, its `channel` matches
+ * - Forwards a message only when its `type` is `"rpc-effect/connect"`, its `channel` matches
  *   and it carries exactly one port. Everything else is ignored.
  * - The listener stays installed until the returned function is called, so every client the
  *   page creates is forwarded. A page reload re-runs the preload script, which installs a fresh
@@ -116,7 +121,14 @@ export const installPreloadBridge = <Port = PortLike>(
     if (!isConnectMessage(event.data, channel)) return;
     const port = event.ports[0];
     if (port === undefined || event.ports.length !== 1) return;
-    ipcRenderer.postMessage(channel, { type: connectMessageType }, [port]);
+    const { protocolVersion } = event.data;
+    ipcRenderer.postMessage(
+      channel,
+      typeof protocolVersion === 'number'
+        ? { type: connectMessageType, protocolVersion }
+        : { type: connectMessageType },
+      [port],
+    );
   };
   target.addEventListener('message', listener);
   return () => target.removeEventListener('message', listener);

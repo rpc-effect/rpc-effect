@@ -1,5 +1,5 @@
 /**
- * Serves an effect-trpc router from Electron's main process to its renderers.
+ * Serves an rpc-effect router from Electron's main process to its renderers.
  *
  * `MainRpcServer` listens on `ipcMain` for the `MessagePort`s that `installPreloadBridge`
  * (`@rpc-effect/electron/preload`) forwards, and turns each one into an `effect/rpc` client
@@ -19,7 +19,7 @@ import { defaultChannel } from './types.js';
 import type { IpcMainEventLike, IpcMainLike, IpcMainListener } from './types.js';
 
 /**
- * The request header (`"x-effect-trpc-sender-id"`) carrying the `webContents.id` of the renderer
+ * The request header (`"x-rpc-effect-sender-id"`) carrying the `webContents.id` of the renderer
  * that opened the connection.
  *
  * **When to use**
@@ -54,7 +54,7 @@ import type { IpcMainEventLike, IpcMainLike, IpcMainListener } from './types.js'
  * @category utils
  * @since 0.1.0
  */
-export const senderIdHeader = 'x-effect-trpc-sender-id' as const;
+export const senderIdHeader = 'x-rpc-effect-sender-id' as const;
 
 /**
  * Options of {@link MainRpcServer.make} and {@link MainRpcServer.layer}.
@@ -73,7 +73,7 @@ export const senderIdHeader = 'x-effect-trpc-sender-id' as const;
 export interface MainRpcServerOptions<LOut, LE, LR> extends ServeOptions<LOut, LE, LR> {
   /** Electron's `ipcMain` (or any object with the same `on` / `removeListener`). */
   readonly ipcMain: IpcMainLike;
-  /** The IPC channel the preload bridge posts ports on. Defaults to `"effect-trpc"`. */
+  /** The IPC channel the preload bridge posts ports on. Defaults to `"rpc-effect"`. */
   readonly channel?: string | undefined;
   /**
    * Accepts or rejects a connection, e.g. by checking `event.senderFrame?.url`. Rejected ports
@@ -118,6 +118,15 @@ type MainRequirements<R extends Router.Any, LOut, LR> =
   | Exclude<Handlers.Requirements<R>, LOut>;
 
 /** `make` for a router. */
+/** The `protocolVersion` of a connect message (hand-written preloads may not forward it). */
+const protocolVersionOf = (message: unknown): string | number | undefined =>
+  typeof message === 'object' &&
+  message !== null &&
+  'protocolVersion' in message &&
+  (typeof message.protocolVersion === 'number' || typeof message.protocolVersion === 'string')
+    ? message.protocolVersion
+    : undefined;
+
 const makeFor = <R extends Router.Any, LOut = never, LE = never, LR = never>(
   router: R,
   options: MainRpcServerOptions<LOut, LE, LR>,
@@ -128,7 +137,7 @@ const makeFor = <R extends Router.Any, LOut = never, LE = never, LR = never>(
     const server = yield* MessagePortServer.serve(router, options);
     const context = yield* Effect.context();
     const runFork = Effect.runForkWith(context);
-    const listener: IpcMainListener = (event) => {
+    const listener: IpcMainListener = (event, message: unknown) => {
       const ports = event.ports;
       const port = ports[0];
       if (port === undefined) return;
@@ -140,6 +149,7 @@ const makeFor = <R extends Router.Any, LOut = never, LE = never, LR = never>(
       runFork(
         server.attach(port, {
           headers: { [senderIdHeader]: senderId === undefined ? undefined : String(senderId) },
+          protocolVersion: protocolVersionOf(message),
         }),
       );
     };
@@ -170,7 +180,7 @@ const makeFromInput = (
  *
  * - `router` is a `Router.make` router or a router service class (`Router.Input`); a service is
  *   normalised with `Router.from` (its `make` runs once per process) and typed as `Router.Of<X>`.
- * - Each accepted port gets the trusted `x-effect-trpc-sender-id` header (`event.sender.id`).
+ * - Each accepted port gets the trusted `x-rpc-effect-sender-id` header (`event.sender.id`).
  * - Handler services not provided by `options.handlers` stay requirements of the effect.
  * - A defect in a handler fails only that call (`RpcDefect` in the renderer).
  *
@@ -326,6 +336,10 @@ const runFromInput = (
  * - `dispose()` removes the `ipcMain` listener, closes every connection (pending renderer calls
  *   reject with `RpcTransportError`, in-flight handlers are interrupted) and releases the
  *   handlers layer.
+ * - A connect message whose `protocolVersion` differs from the server's (`PROTOCOL_VERSION` of
+ *   `@rpc-effect/core`) is refused: the port is closed and the renderer's calls reject with
+ *   `RpcTransportError` (`reason: "ProtocolVersionMismatch"`). A message without a version
+ *   (hand-written preload bridges) is accepted.
  *
  * **Gotchas**
  *

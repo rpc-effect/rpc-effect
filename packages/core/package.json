@@ -1,11 +1,19 @@
 {
   "name": "@rpc-effect/core",
   "version": "0.1.0",
-  "description": "Router and procedure definitions, typed client error model, HttpContext, and Schema JSON codecs for effect-trpc",
-  "homepage": "https://effect-trpc-docs.vercel.app",
+  "description": "Router and procedure definitions, typed client error model, HttpContext, and Schema JSON codecs for rpc-effect",
+  "keywords": [
+    "effect",
+    "rpc",
+    "schema",
+    "trpc",
+    "typescript"
+  ],
+  "homepage": "https://rpc-effect.vercel.app/guide/introduction",
   "bugs": {
     "url": "https://github.com/rpc-effect/rpc-effect/issues"
   },
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/rpc-effect/rpc-effect.git",
@@ -32,10 +40,12 @@
     "build": "vp pack",
     "test": "vp test"
   },
-  "dependencies": {
+  "devDependencies": {
     "effect": "catalog:"
   },
-  "devDependencies": {},
+  "peerDependencies": {
+    "effect": "catalog:"
+  },
   "engines": {
     "node": ">=22.18.0"
   }

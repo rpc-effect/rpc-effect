@@ -1,7 +1,7 @@
 /**
  * `@rpc-effect/codegen`: generates the schemas of routers written with the `Procedure` builder
  * without `.output` / `.error`, from the handler types (TypeScript 7 checker API). The CLI is
- * `effect-trpc-codegen`; the Vite plugin is `@rpc-effect/codegen/vite`.
+ * `rpc-effect-codegen`; the Vite plugin is `@rpc-effect/codegen/vite`.
  *
  * @since 0.1.0
  */
