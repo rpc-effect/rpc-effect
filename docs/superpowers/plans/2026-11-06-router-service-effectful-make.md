@@ -1,5 +1,8 @@
 # Effectful router-service `make` Implementation Plan
 
+> **Status:** implemented in PR #7 (`61185bd`: `Router.buildService`, `Handlers.fromService` over a
+> `make` that reads services). The checkboxes below were not ticked; the plan is kept as a record.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A router service's `make` may read services; `Handlers.fromService(Svc)` runs it inside its layer with everything inferred, while clients and sync adapters use the generated contract.

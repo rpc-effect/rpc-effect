@@ -1,5 +1,8 @@
 # tRPC parity: HTTP context, request context, meta, onError, batching — Implementation Plan
 
+> **Status:** implemented in PR #8 (`da181f0`: `HttpContext`, `Handlers.withContext`, `.annotate`,
+> `onError`, `httpBatchLink`). The checkboxes below were not ticked; the plan is kept as a record.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Handlers can read the HTTP request and set response headers/cookies; `Handlers.withContext` gives handlers a per-call context and HTTP adapters take an `onError` hook; procedures carry `meta` annotations; clients can batch queries with `httpBatchLink`.

@@ -88,6 +88,13 @@ const guide: DefaultTheme.SidebarItem[] = [
       { text: 'Known limits', link: '/guide/advanced/limits' },
     ],
   },
+  {
+    text: 'Project',
+    items: [
+      { text: 'Troubleshooting', link: '/guide/troubleshooting' },
+      { text: 'Versioning and support', link: '/guide/versioning' },
+    ],
+  },
 ];
 
 const api: DefaultTheme.SidebarItem[] = [

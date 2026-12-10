@@ -4,12 +4,12 @@ Pick the adapter by where the server runs. All of them take the same `handlers` 
 options, and all run `effect/rpc`'s `RpcServer` with `protocol: "http"` (unless you ask for a
 WebSocket) and `disableFatalDefects: true`.
 
-| Where                                                     | Adapter                                      | Returns                           |
-| --------------------------------------------------------- | -------------------------------------------- | --------------------------------- |
-| a fetch runtime: Next.js, Start, Bun, Deno, Workers, Hono | `toWebHandler(router, options)`              | `Promise<{ handler, dispose }>`   |
-| a standalone Node process                                 | `serve(router, options)` from `/node`        | `Layer`                           |
-| tests and scripts on Node                                 | `runServer(router, options)` from `/node`    | `Promise<{ url, port, dispose }>` |
-| one route of an Effect HTTP app, or a WebSocket endpoint  | `layerHttp(router, options)` (`toHttpLayer`) | `Layer` needing `HttpRouter`      |
+| Where                                                    | Adapter                                      | Returns                           |
+| -------------------------------------------------------- | -------------------------------------------- | --------------------------------- |
+| a fetch-compatible runtime: Next.js, Start, and others   | `toWebHandler(router, options)`              | `Promise<{ handler, dispose }>`   |
+| a standalone Node process                                | `serve(router, options)` from `/node`        | `Layer`                           |
+| tests and scripts on Node                                | `runServer(router, options)` from `/node`    | `Promise<{ url, port, dispose }>` |
+| one route of an Effect HTTP app, or a WebSocket endpoint | `layerHttp(router, options)` (`toHttpLayer`) | `Layer` needing `HttpRouter`      |
 
 ## Fetch handler
 
@@ -17,6 +17,10 @@ WebSocket) and `disableFatalDefects: true`.
 
 The handler layer is built eagerly: the promise rejects if it fails to build. One layer serves every
 request until `dispose()`.
+
+The handler speaks standard `Request` and `Response`, so any fetch-compatible runtime can host it.
+It is tested on Node (directly, and inside Next.js and TanStack Start). Bun, Deno, Cloudflare
+Workers and Hono are expected to work through it, but CI does not cover them.
 
 ## Node
 

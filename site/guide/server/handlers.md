@@ -4,11 +4,21 @@
 `router.group.toLayer(...)` from `effect/rpc` produces, so it works with every adapter and with
 `effect/rpc` directly.
 
-::: tip Router written as a service?
-A router whose procedures are built with `Procedure` already carries its handlers. Use
-`Handlers.fromService(AppRouter)` instead of `Handlers.make`:
-[Routers as services](../concepts/router-services).
-:::
+## Which constructor?
+
+Start with `Handlers.make`. The others cover a different router style or a narrower job:
+
+| Constructor                            | Use it when                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `Handlers.make(router, record)`        | the default: a router of `query` / `mutation` / `subscription({...})`, handlers as a nested record                             |
+| `Handlers.of(router, record)`          | inside the `Effect` you pass to `make`, to type the record it returns (it returns the record)                                  |
+| `Handlers.flat(router, record)`        | handlers keyed by tag (`'post.byId'`), e.g. code ported from `effect/rpc`                                                      |
+| `Handlers.fromService(AppRouter)`      | a [router service](../concepts/router-services) whose procedures, built with `Procedure`, carry their handlers                 |
+| `Handlers.fromProcedures(router)`      | a plain `Router.make` router of `Procedure` procedures                                                                         |
+| `Handlers.withContext(layer, context)` | wraps a handlers layer to give every call services derived from the request: [request context](./http-context#request-context) |
+
+`make`, `flat`, `fromService` and `fromProcedures` all return the same kind of layer, so a router
+can switch style without touching the adapter.
 
 ## A record that mirrors the router
 
